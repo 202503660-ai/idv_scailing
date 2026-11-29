@@ -338,12 +338,35 @@ st.html(
     }}
 
     /* ── Elevated White Astryx Analytical Cards on #F1F4F7 Canvas ──────────── */
+    div[data-testid="stColumn"],
+    div[class*="st-key-card_"],
+    div[data-testid="stPlotlyChart"] {{
+        min-width: 0 !important;
+        max-width: 100% !important;
+    }}
     div[class*="st-key-card_"] {{
         background: var(--color-bg-card);
         border: 1px solid var(--color-border) !important;
         border-radius: var(--radius-container) !important;
         box-shadow: var(--shadow-low);
         padding: var(--spacing-4) var(--spacing-5) !important;
+        overflow: hidden;
+    }}
+    div[data-testid="stPlotlyChart"] .js-plotly-plot,
+    div[data-testid="stPlotlyChart"] .plot-container,
+    div[data-testid="stPlotlyChart"] .svg-container {{
+        width: 100% !important;
+        max-width: 100% !important;
+    }}
+    @media (max-width: 1180px) {{
+        div[data-testid="stTabs"] div[data-testid="stHorizontalBlock"] {{
+            flex-wrap: wrap !important;
+        }}
+        div[data-testid="stTabs"] div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] {{
+            flex: 1 1 100% !important;
+            width: 100% !important;
+            min-width: 100% !important;
+        }}
     }}
     div[data-testid="stExpander"] > details {{
         background: var(--color-bg-card);

@@ -110,6 +110,7 @@ def _log_axis_ticks(vals: pd.Series, kind: str) -> tuple[list[float], list[str],
 def _base_layout(fig: go.Figure, height: int, margin: dict[str, Any], show_legend: bool) -> None:
     fig.update_layout(
         template="plotly_white",
+        autosize=True,
         height=height,
         margin=margin,
         font=dict(family=FONT_FAMILY, size=12.5, color=TEXT_COLOR),
@@ -1136,6 +1137,7 @@ RAW_COLUMN_GROUPS: list[dict[str, str]] = [
     {
         "key": "meta",
         "label": "기본 · 메타",
+        "wheel_label": "기본·메타",
         "color": T.DATA_REG_LINE,   # #02165E (16.2:1 white text)
         "tint": "#DBE4F6",          # soft navy tint (14:1+ dark text)
         "criteria": "모델 식별·출시 시점·접근성 그룹·신뢰 플래그 (결측 0%, 100% 완비)",
@@ -1143,6 +1145,7 @@ RAW_COLUMN_GROUPS: list[dict[str, str]] = [
     {
         "key": "scale",
         "label": "규모 변수 (X)",
+        "wheel_label": "규모 (X)",
         "color": T.DATA_OPEN,       # #0171E3 (4.59:1 white text)
         "tint": "#D6EAFF",          # soft blue tint
         "criteria": "스케일링 법칙 투입 자원(연산량 C · 파라미터 N · 데이터 D) 수치형 독립변수",
@@ -1150,6 +1153,7 @@ RAW_COLUMN_GROUPS: list[dict[str, str]] = [
     {
         "key": "bench_used",
         "label": "채택 벤치마크 (Y)",
+        "wheel_label": "채택 Y",
         "color": "#0F766E",         # deep teal (5.4:1 white text)
         "tint": "#CCFBF1",          # soft mint tint
         "criteria": "성능 지표 중 유효 관측률 50% 이상을 충족해 회귀 종속변수로 채택",
@@ -1157,6 +1161,7 @@ RAW_COLUMN_GROUPS: list[dict[str, str]] = [
     {
         "key": "bench_unused",
         "label": "미채택 벤치마크",
+        "wheel_label": "미채택<br>벤치마크",
         "color": "#B84D00",         # deep burnt orange (5.3:1 white text)
         "tint": "#FFE6CF",          # soft peach tint
         "criteria": "성능 지표이나 유효 관측률 50% 미만으로 규모 축 교차 시 표본 부족",
@@ -1164,6 +1169,7 @@ RAW_COLUMN_GROUPS: list[dict[str, str]] = [
     {
         "key": "notes",
         "label": "메모 · 주석",
+        "wheel_label": "메모·주석",
         "color": "#475569",         # cool slate (7.5:1 white text)
         "tint": "#E2E8F0",          # soft slate tint
         "criteria": "수치 변수가 아닌 출처·평가 조건·추정 근거·신뢰구간 텍스트 주석 열",
@@ -1215,7 +1221,7 @@ RAW_COLUMN_META: dict[str, dict[str, str]] = {
     },
     "Model size (parameters)": {
         "group": "scale",
-        "short": "Model size",
+        "short": "Model sz",
         "dtype": "수치(정수)",
         "usage": "보조 비교 · 총 파라미터",
         "desc": "전체 파라미터 수 (단일회귀 보조 비교)",
@@ -1250,28 +1256,28 @@ RAW_COLUMN_META: dict[str, dict[str, str]] = {
     },
     "LMSys Elo": {
         "group": "bench_unused",
-        "short": "LMSys Elo",
+        "short": "Elo",
         "dtype": "수치(점수)",
         "usage": "미채택 · 유효율 50% 미만",
         "desc": "Chatbot Arena 인간 선호 Elo 레이팅",
     },
     "SEAL Coding": {
         "group": "bench_unused",
-        "short": "SEAL Code",
+        "short": "SEAL Cd",
         "dtype": "수치(점수)",
         "usage": "미채택 · 표본 극소 (<10%)",
         "desc": "Scale AI 코딩 평가 점수",
     },
     "SEAL Instruction Following": {
         "group": "bench_unused",
-        "short": "SEAL Inst",
+        "short": "SEAL In",
         "dtype": "수치(0~1)",
         "usage": "미채택 · 표본 극소 (<10%)",
         "desc": "Scale AI 지시 이행 평가",
     },
     "SEAL Math": {
         "group": "bench_unused",
-        "short": "SEAL Math",
+        "short": "SEAL Mt",
         "dtype": "수치(0~1)",
         "usage": "미채택 · 표본 극소 (<10%)",
         "desc": "Scale AI 수학 추론 평가",
@@ -1402,7 +1408,8 @@ def build_dataset_column_sunburst(df: pd.DataFrame, raw_cols: list[str]) -> go.F
         avg_cov = float(np.mean([_col_valid_mask(df, c).mean() * 100.0 for c in gcols_sorted]))
 
         ids.append(gid)
-        labels.append(f"{g['label']}<br>({len(gcols_sorted)})")
+        wheel_lbl = g.get("wheel_label", g["label"])
+        labels.append(f"{wheel_lbl}<br>({len(gcols_sorted)})")
         parents.append("root")
         values.append(total_n * len(gcols_sorted))
         colors.append(g["color"])
@@ -1481,8 +1488,8 @@ def build_dataset_column_sunburst(df: pd.DataFrame, raw_cols: list[str]) -> go.F
             hovertemplate="%{hovertext}<extra></extra>",
         )
     )
-    _base_layout(fig, height=540, margin=dict(l=8, r=8, t=10, b=10), show_legend=False)
-    fig.update_layout(uniformtext=dict(minsize=8, mode="hide"))
+    _base_layout(fig, height=470, margin=dict(l=4, r=4, t=6, b=6), show_legend=False)
+    fig.update_layout(uniformtext=dict(minsize=6.5, mode="hide"))
     return fig
 
 
