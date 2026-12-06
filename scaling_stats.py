@@ -77,6 +77,139 @@ SCALE_META: dict[str, dict[str, str]] = {
     },
 }
 
+EXPLORER_VAR_META: dict[str, dict[str, Any]] = {
+    "Date": {
+        "col": "year_frac",
+        "kind": "date",
+        "default_log": False,
+        "allow_log": False,
+        "unit": "연도",
+        "random_baseline": None,
+        "role": "시간",
+    },
+    "Training compute (FLOP)": {
+        "col": "_compute_flop",
+        "kind": "flop",
+        "default_log": True,
+        "allow_log": True,
+        "unit": "FLOP",
+        "random_baseline": None,
+        "role": "규모(X)",
+    },
+    "Active Parameters": {
+        "col": "_active_params",
+        "kind": "params",
+        "default_log": True,
+        "allow_log": True,
+        "unit": "개",
+        "random_baseline": None,
+        "role": "규모(X)",
+    },
+    "Model size (parameters)": {
+        "col": "_total_params",
+        "kind": "params",
+        "default_log": True,
+        "allow_log": True,
+        "unit": "개",
+        "random_baseline": None,
+        "role": "규모(X)",
+    },
+    "Dataset size": {
+        "col": "_dataset_size",
+        "kind": "dataset",
+        "default_log": True,
+        "allow_log": True,
+        "unit": "토큰",
+        "random_baseline": None,
+        "role": "규모(X)",
+    },
+    "MMLU": {
+        "col": "_num_mmlu",
+        "kind": "score01",
+        "default_log": False,
+        "allow_log": True,
+        "unit": "점수(0~1)",
+        "random_baseline": 0.25,
+        "role": "주 벤치마크",
+    },
+    "BBH": {
+        "col": "_num_bbh",
+        "kind": "score01",
+        "default_log": False,
+        "allow_log": True,
+        "unit": "점수(0~1)",
+        "random_baseline": 0.25,
+        "role": "주 벤치마크",
+    },
+    "GPQA": {
+        "col": "_num_gpqa",
+        "kind": "score01",
+        "default_log": False,
+        "allow_log": True,
+        "unit": "점수(0~1)",
+        "random_baseline": 0.25,
+        "role": "보조 벤치마크",
+    },
+    "LMSys Elo": {
+        "col": "_num_lmsys_elo",
+        "kind": "rating",
+        "default_log": False,
+        "allow_log": True,
+        "unit": "Elo",
+        "random_baseline": None,
+        "role": "보조 벤치마크",
+    },
+    "SEAL Coding": {
+        "col": "_num_seal_coding",
+        "kind": "rating",
+        "default_log": False,
+        "allow_log": True,
+        "unit": "점수",
+        "random_baseline": None,
+        "role": "소표본 벤치마크",
+    },
+    "SEAL Instruction Following": {
+        "col": "_num_seal_if",
+        "kind": "score01",
+        "default_log": False,
+        "allow_log": True,
+        "unit": "점수(0~1)",
+        "random_baseline": None,
+        "role": "소표본 벤치마크",
+    },
+    "SEAL Math": {
+        "col": "_num_seal_math",
+        "kind": "score01",
+        "default_log": False,
+        "allow_log": True,
+        "unit": "점수(0~1)",
+        "random_baseline": None,
+        "role": "소표본 벤치마크",
+    },
+    "HELM MMLU": {
+        "col": "_num_helm_mmlu",
+        "kind": "score01",
+        "default_log": False,
+        "allow_log": True,
+        "unit": "점수(0~1)",
+        "random_baseline": 0.25,
+        "role": "소표본 벤치마크",
+    },
+}
+
+EXPLORER_VAR_OPTIONS: list[str] = list(EXPLORER_VAR_META.keys())
+
+_EXPLORER_BENCH_NUM_MAP: dict[str, str] = {
+    "MMLU": "_num_mmlu",
+    "BBH": "_num_bbh",
+    "GPQA": "_num_gpqa",
+    "LMSys Elo": "_num_lmsys_elo",
+    "SEAL Coding": "_num_seal_coding",
+    "SEAL Instruction Following": "_num_seal_if",
+    "SEAL Math": "_num_seal_math",
+    "HELM MMLU": "_num_helm_mmlu",
+}
+
 
 def _to_numeric(series: pd.Series) -> pd.Series:
     cleaned = (
@@ -152,6 +285,14 @@ def load_scaling_data() -> tuple[pd.DataFrame, dict[str, float], list[str]]:
     df["log10_total_params"] = np.where(df["_total_params"] > 0, np.log10(df["_total_params"]), np.nan)
     df["log10_dataset"] = np.where(df["_dataset_size"] > 0, np.log10(df["_dataset_size"]), np.nan)
 
+    # Numeric helper columns for all 8 benchmarks (original 24 raw CSV columns remain untouched)
+    for raw_bcol, helper_col in _EXPLORER_BENCH_NUM_MAP.items():
+        df[helper_col] = (
+            _to_numeric(df[raw_bcol])
+            if raw_bcol in df.columns
+            else pd.Series(np.nan, index=df.index)
+        )
+
     df = df.sort_values(["_date", "_system"], kind="mergesort").reset_index(drop=True)
     return df, baselines, raw_cols
 
@@ -175,18 +316,38 @@ def format_p_short(p: float | None) -> str:
 
 
 def _ols_core(X: np.ndarray, y: np.ndarray) -> dict[str, Any]:
-    """Core OLS + HC3 algebra via QR decomposition matching statsmodels to 1e-10."""
+    """Core OLS + HC3 algebra via column-standardized QR matching statsmodels to 1e-10.
+
+    Standardizing predictor columns internally prevents floating-point ill-conditioning
+    when predictors span huge linear scales (e.g., raw Training compute up to 5e25 FLOP),
+    while mapping beta and covariance matrices back via exact affine transform M.
+    """
     n, p_dim = X.shape
     k = p_dim - 1
     df_resid = n - p_dim
 
-    Q, R = np.linalg.qr(X)
-    r_inv = np.linalg.pinv(R)
-    pinv_x = r_inv @ Q.T
-    xtx_inv = r_inv @ r_inv.T
+    M = np.eye(p_dim, dtype=float)
+    Z = np.ones_like(X, dtype=float)
+    x_means = np.zeros(p_dim, dtype=float)
+    x_stds = np.ones(p_dim, dtype=float)
+    for j in range(1, p_dim):
+        mu = float(np.mean(X[:, j]))
+        sd = float(np.std(X[:, j]))
+        if sd <= 0.0 or not math.isfinite(sd):
+            sd = 1.0
+        x_means[j] = mu
+        x_stds[j] = sd
+        Z[:, j] = (X[:, j] - mu) / sd
+        M[0, j] = -mu / sd
+        M[j, j] = 1.0 / sd
 
-    beta = pinv_x @ y
-    fitted = X @ beta
+    Q, R = np.linalg.qr(Z)
+    r_inv = np.linalg.pinv(R)
+    pinv_z = r_inv @ Q.T
+    ztz_inv = r_inv @ r_inv.T
+
+    gamma = pinv_z @ y
+    fitted = Z @ gamma
     resid = y - fitted
     sse = float(resid @ resid)
     sst = float(np.sum((y - float(np.mean(y))) ** 2))
@@ -202,21 +363,25 @@ def _ols_core(X: np.ndarray, y: np.ndarray) -> dict[str, Any]:
         else float("nan")
     )
 
-    cov_std = mse * xtx_inv
-    se_std = np.sqrt(np.maximum(np.diag(cov_std), 0.0))
-
+    cov_z_std = mse * ztz_inv
     # HC3 heteroscedasticity-robust covariance matching statsmodels fit(cov_type='HC3')
     h = np.sum(Q ** 2, axis=1)
     denom = np.maximum(1.0 - h, 1e-9)
-    scaled_pinv = pinv_x * (resid / denom)
-    cov_hc3 = scaled_pinv @ scaled_pinv.T
+    scaled_pinv_z = pinv_z * (resid / denom)
+    cov_z_hc3 = scaled_pinv_z @ scaled_pinv_z.T
+
+    beta = M @ gamma
+    xtx_inv = M @ ztz_inv @ M.T
+    cov_std = M @ cov_z_std @ M.T
+    se_std = np.sqrt(np.maximum(np.diag(cov_std), 0.0))
+    cov_hc3 = M @ cov_z_hc3 @ M.T
     se_hc3 = np.sqrt(np.maximum(np.diag(cov_hc3), 0.0))
 
-    # HC3 Wald F-test matching statsmodels fit(cov_type='HC3').fvalue / f_pvalue
+    # HC3 Wald F-test (scale-invariant: evaluate in standardized slope coordinates)
     if k > 0 and df_resid > 0:
-        b_slope = beta[1:]
-        cov_slope_hc3 = cov_hc3[1:, 1:]
-        f_hc3 = float(b_slope @ np.linalg.pinv(cov_slope_hc3) @ b_slope) / k
+        g_slope = gamma[1:]
+        cov_slope_z_hc3 = cov_z_hc3[1:, 1:]
+        f_hc3 = float(g_slope @ np.linalg.pinv(cov_slope_z_hc3) @ g_slope) / k
         fp_hc3 = float(stats.f.sf(f_hc3, k, df_resid)) if math.isfinite(f_hc3) else float("nan")
     else:
         f_hc3 = float("nan")
@@ -226,6 +391,12 @@ def _ols_core(X: np.ndarray, y: np.ndarray) -> dict[str, Any]:
         "n": n,
         "k": k,
         "df_resid": df_resid,
+        "Z": Z,
+        "x_means": x_means,
+        "x_stds": x_stds,
+        "gamma": gamma,
+        "cov_z_std": cov_z_std,
+        "cov_z_hc3": cov_z_hc3,
         "xtx_inv": xtx_inv,
         "beta": beta,
         "fitted": fitted,
@@ -257,18 +428,22 @@ def _run_line_diagnostics(
     resid = core["resid"]
     fitted = core["fitted"]
     sse = core["sse"]
-    n, p_dim = X.shape
+    Z = core.get("Z", X)
+    n, p_dim = Z.shape
     k = p_dim - 1
 
     # 1. Linearity: Ramsey RESET (power=2, use_f=True) — Week 7 p.20
+    # Standardizing fitted values preserves exact column span(Z, fitted^2) at O(1) condition number
     reset_p = None
     if n >= p_dim + 3 and sse > 0:
         try:
-            Xr = np.column_stack([X, fitted ** 2])
-            if np.linalg.matrix_rank(Xr) > np.linalg.matrix_rank(X):
-                br, *_ = np.linalg.lstsq(Xr, y, rcond=None)
-                sse_r = float(np.sum((y - Xr @ br) ** 2))
-                df2 = n - Xr.shape[1]
+            f_sd = float(np.std(fitted))
+            f_norm = (fitted - float(np.mean(fitted))) / f_sd if f_sd > 0 else fitted
+            Zr = np.column_stack([Z, f_norm ** 2])
+            if np.linalg.matrix_rank(Zr) > np.linalg.matrix_rank(Z):
+                br, *_ = np.linalg.lstsq(Zr, y, rcond=None)
+                sse_r = float(np.sum((y - Zr @ br) ** 2))
+                df2 = n - Zr.shape[1]
                 if df2 > 0 and sse_r > 0:
                     f_reset = max(0.0, (sse - sse_r)) / (sse_r / df2)
                     reset_p = float(stats.f.sf(f_reset, 1, df2))
@@ -294,15 +469,15 @@ def _run_line_diagnostics(
     qq_obs = std_resid[order]
     (qq_theo, _), _ = stats.probplot(std_resid, dist="norm", fit=True)
 
-    # 4. Equal variance: Breusch-Pagan (LM = n * R² of e² ~ X ~ chi2(k)) — Week 7 p.19
+    # 4. Equal variance: Breusch-Pagan (LM = n * R² of e² ~ Z ~ chi2(k)) — Week 7 p.19
     bp_p = None
     if n >= p_dim + 2:
         try:
             e2 = resid ** 2
             sst_e2 = float(np.sum((e2 - float(np.mean(e2))) ** 2))
             if sst_e2 > 0:
-                bbp, *_ = np.linalg.lstsq(X, e2, rcond=None)
-                sse_e2 = float(np.sum((e2 - X @ bbp) ** 2))
+                bbp, *_ = np.linalg.lstsq(Z, e2, rcond=None)
+                sse_e2 = float(np.sum((e2 - Z @ bbp) ** 2))
                 r2_bp = max(0.0, 1.0 - sse_e2 / sst_e2)
                 bp_p = float(stats.chi2.sf(n * r2_bp, k))
         except Exception:
@@ -381,15 +556,17 @@ def fit_simple_ols(
     fp_act = core["fp_hc3"] if use_hc3 else core["fp_std"]
 
     # Strictly inside observed [x_min, x_max] (NO extrapolation — Week 7 p.26)
+    # Evaluate predictions & intervals in standardized coordinates to avoid cancellation
     x_min = float(np.min(x))
     x_max = float(np.max(x))
     x_grid = np.linspace(x_min, x_max, n_grid)
-    Xg = np.column_stack([np.ones(n_grid), x_grid])
-    y_hat = Xg @ core["beta"]
+    z_grid = (x_grid - core["x_means"][1]) / core["x_stds"][1]
+    Zg = np.column_stack([np.ones(n_grid), z_grid])
+    y_hat = Zg @ core["gamma"]
 
-    cov_act = core["cov_hc3"] if use_hc3 else core["cov_std"]
+    cov_z_act = core["cov_z_hc3"] if use_hc3 else core["cov_z_std"]
     crit_act = z_crit if use_hc3 else t_crit
-    var_mean = np.maximum(np.sum((Xg @ cov_act) * Xg, axis=1), 0.0)
+    var_mean = np.maximum(np.sum((Zg @ cov_z_act) * Zg, axis=1), 0.0)
     se_mean = np.sqrt(var_mean)
     mean_ci_low = y_hat - crit_act * se_mean
     mean_ci_high = y_hat + crit_act * se_mean
@@ -643,3 +820,182 @@ def evaluate_line_table(line: dict[str, Any]) -> list[dict[str, str]]:
             "Status": "-" if bp is None else ("Check" if bp < 0.05 else "OK"),
         },
     ]
+
+
+def fit_custom_ols(
+    df: pd.DataFrame,
+    x_key: str,
+    y_key: str,
+    x_log: bool,
+    y_log: bool,
+    use_hc3: bool = False,
+    n_grid: int = 80,
+) -> dict[str, Any]:
+    """Fit custom simple OLS for Tab 07 (Free Explorer) across any pair of the 13 variables.
+
+    Reuses Weeks 6-7 `fit_simple_ols` strictly within observed [x_min, x_max] (zero
+    extrapolation), guarding X == Y, non-positive values under log10, n < 4, and zero variance.
+    """
+    if x_key not in EXPLORER_VAR_META or y_key not in EXPLORER_VAR_META:
+        return {
+            "ok": False,
+            "same_var": False,
+            "n": 0,
+            "x_key": x_key,
+            "y_key": y_key,
+            "x_log": False,
+            "y_log": False,
+            "reason": "알 수 없는 변수 선택입니다.",
+        }
+
+    x_meta = EXPLORER_VAR_META[x_key]
+    y_meta = EXPLORER_VAR_META[y_key]
+    x_col = x_meta["col"]
+    y_col = y_meta["col"]
+    x_is_log = bool(x_log and x_meta["allow_log"])
+    y_is_log = bool(y_log and y_meta["allow_log"])
+
+    x_ser = pd.to_numeric(df[x_col], errors="coerce") if x_col in df.columns else pd.Series(np.nan, index=df.index)
+    y_ser = pd.to_numeric(df[y_col], errors="coerce") if y_col in df.columns else pd.Series(np.nan, index=df.index)
+
+    x_valid_mask = x_ser.notna() & np.isfinite(x_ser)
+    if x_is_log:
+        x_valid_mask = x_valid_mask & (x_ser > 0)
+    y_valid_mask = y_ser.notna() & np.isfinite(y_ser)
+    if y_is_log:
+        y_valid_mask = y_valid_mask & (y_ser > 0)
+
+    n_view = len(df)
+    n_x_valid = int(x_valid_mask.sum())
+    n_y_valid = int(y_valid_mask.sum())
+
+    if x_key == y_key:
+        return {
+            "ok": False,
+            "same_var": True,
+            "n": n_x_valid,
+            "n_view": n_view,
+            "n_x_valid": n_x_valid,
+            "n_y_valid": n_y_valid,
+            "n_open": int(((df["_access"] == "Open") & x_valid_mask).sum()),
+            "n_closed": int(((df["_access"] == "Closed") & x_valid_mask).sum()),
+            "x_key": x_key,
+            "y_key": y_key,
+            "x_log": x_is_log,
+            "y_log": y_is_log,
+            "reason": "동일한 변수(X = Y)를 선택했습니다. 서로 다른 두 변수를 선택해 주세요.",
+        }
+
+    pair_mask = x_valid_mask & y_valid_mask
+    sub = df.loc[pair_mask, ["year_frac", "_system", "_date_str", "_access"]].copy()
+    sub["_raw_x"] = x_ser.loc[pair_mask].to_numpy(dtype=float)
+    sub["_raw_y"] = y_ser.loc[pair_mask].to_numpy(dtype=float)
+    sub["_custom_x"] = np.log10(sub["_raw_x"]) if x_is_log else sub["_raw_x"]
+    sub["_custom_y"] = np.log10(sub["_raw_y"]) if y_is_log else sub["_raw_y"]
+
+    n_pair = len(sub)
+    open_y = sub.loc[sub["_access"] == "Open", "_raw_y"]
+    closed_y = sub.loc[sub["_access"] == "Closed", "_raw_y"]
+
+    res = fit_simple_ols(sub, "_custom_x", "_custom_y", use_hc3=use_hc3, n_grid=n_grid)
+    res.update(
+        {
+            "same_var": False,
+            "x_key": x_key,
+            "y_key": y_key,
+            "x_log": x_is_log,
+            "y_log": y_is_log,
+            "n_view": n_view,
+            "n_x_valid": n_x_valid,
+            "n_y_valid": n_y_valid,
+            "n_open": int(len(open_y)),
+            "n_closed": int(len(closed_y)),
+            "x_raw_med": float(sub["_raw_x"].median()) if n_pair > 0 else float("nan"),
+            "y_raw_med": float(sub["_raw_y"].median()) if n_pair > 0 else float("nan"),
+            "open_y_med": float(open_y.median()) if len(open_y) > 0 else float("nan"),
+            "closed_y_med": float(closed_y.median()) if len(closed_y) > 0 else float("nan"),
+            "var_name": f"log10({x_key})" if x_is_log else x_key,
+        }
+    )
+    return res
+
+
+def _fmt_custom_slope_num(val: float, y_kind: str, y_log: bool) -> str:
+    if not math.isfinite(val):
+        return "-"
+    if y_log:
+        if abs(val) >= 1e4 or (0 < abs(val) < 1e-3):
+            return f"{val:+.2e}"
+        return f"{val:+.3f}"
+    if y_kind == "rating":
+        if abs(val) >= 1e4 or (0 < abs(val) < 1e-2):
+            return f"{val:+.2e}"
+        return f"{val:+.1f}"
+    if y_kind == "date":
+        if abs(val) >= 1e4 or (0 < abs(val) < 1e-3):
+            return f"{val:+.2e}"
+        return f"{val:+.2f}"
+    if y_kind == "score01":
+        if abs(val) >= 1e4 or (0 < abs(val) < 1e-3):
+            return f"{val:+.2e}"
+        return f"{val:+.3f}"
+    return f"{val:+.2e}"
+
+
+def _fmt_custom_rse_num(val: float, y_kind: str, y_log: bool) -> str:
+    if not math.isfinite(val):
+        return "-"
+    if y_log or y_kind == "score01":
+        return f"{val:.3f}"
+    if y_kind == "rating":
+        return f"{val:.1f}"
+    if y_kind == "date":
+        return f"{val:.2f}"
+    return f"{val:.2e}"
+
+
+def format_custom_ols_stat_line(res: dict[str, Any]) -> str:
+    """Concise scale-aware OLS stat line for Tab 07 (Free Explorer)."""
+    if not res.get("ok"):
+        return str(res.get("reason", "n < 4"))
+
+    x_meta = EXPLORER_VAR_META[res["x_key"]]
+    y_meta = EXPLORER_VAR_META[res["y_key"]]
+    x_log = bool(res.get("x_log"))
+    y_log = bool(res.get("y_log"))
+    b1 = float(res["b1"])
+    lo, hi = float(res["ci_low"]), float(res["ci_high"])
+    p_txt = format_p(res["p"])
+    se_tag = " · HC3" if res.get("use_hc3") else ""
+    stat_sym = "z" if res.get("use_hc3") else "t"
+    rse_txt = _fmt_custom_rse_num(float(res["rse"]), y_meta["kind"], y_log)
+
+    if x_log and y_log:
+        mult_str = f"{10.0 ** b1:.2f}x" if -6.0 <= b1 <= 6.0 else f"10^({b1:+.2f})x"
+        return (
+            f"b1={b1:+.3f} (X 10배→Y {mult_str}) · 95% CI {lo:+.3f}~{hi:+.3f} · "
+            f"{stat_sym}={res['t']:.2f} · {p_txt} · R²={res['r2']:.3f} · RSE={rse_txt}{se_tag}"
+        )
+    if x_log and not y_log:
+        b1_s = _fmt_custom_slope_num(b1, y_meta["kind"], False)
+        lo_s = _fmt_custom_slope_num(lo, y_meta["kind"], False)
+        hi_s = _fmt_custom_slope_num(hi, y_meta["kind"], False)
+        return (
+            f"b1={b1_s}/10x · 95% CI {lo_s}~{hi_s} · "
+            f"{stat_sym}={res['t']:.2f} · {p_txt} · R²={res['r2']:.3f} · RSE={rse_txt}{se_tag}"
+        )
+    if (not x_log) and y_log and x_meta["kind"] == "date":
+        mult_str = f"{10.0 ** b1:.2f}x/yr" if -6.0 <= b1 <= 6.0 else f"10^({b1:+.2f})x/yr"
+        return (
+            f"b1={b1:+.2f}/yr ({mult_str}) · 95% CI {lo:+.2f}~{hi:+.2f} · "
+            f"{stat_sym}={res['t']:.2f} · {p_txt} · R²={res['r2']:.3f} · RSE={rse_txt}{se_tag}"
+        )
+
+    unit_suffix = "/yr" if x_meta["kind"] == "date" else ""
+    b1_s = _fmt_custom_slope_num(b1, y_meta["kind"], y_log)
+    lo_s = _fmt_custom_slope_num(lo, y_meta["kind"], y_log)
+    hi_s = _fmt_custom_slope_num(hi, y_meta["kind"], y_log)
+    return (
+        f"b1={b1_s}{unit_suffix} · 95% CI {lo_s}~{hi_s} · "
+        f"{stat_sym}={res['t']:.2f} · {p_txt} · R²={res['r2']:.3f} · RSE={rse_txt}{se_tag}"
+    )

@@ -1,12 +1,14 @@
 """Scaling Law Verification Dashboard (2019–2024).
 
-Interactive 6-tab Streamlit + Plotly dashboard evaluating whether AI scaling
+Interactive 7-tab Streamlit + Plotly dashboard evaluating whether AI scaling
 laws hold across real-world models in Epoch AI's
-`benchmarks_with_model_accessibility.csv` dataset (131 models, 24 raw columns).
+`benchmarks_with_model_accessibility.csv` dataset (131 models, 24 raw columns),
+including a 13-variable Free Explorer tab with automated empirical conclusions.
 """
 from __future__ import annotations
 
 import html
+import importlib
 import math
 import sys
 from pathlib import Path
@@ -15,6 +17,45 @@ from typing import Any, Callable
 _APP_DIR = str(Path(__file__).parent.resolve())
 if _APP_DIR not in sys.path:
     sys.path.insert(0, _APP_DIR)
+
+
+def _import_fresh(module_name: str, *, force_reload: bool = False):
+    """Import a local sibling module and reload it only when its file mtime changed.
+
+    Prevents stale `sys.modules` ImportError on Streamlit Community Cloud hot-pulls
+    while incurring zero reload overhead on normal reruns.
+    """
+    mod_path = Path(_APP_DIR) / f"{module_name}.py"
+    mtime_ns = mod_path.stat().st_mtime_ns if mod_path.exists() else None
+    mod = sys.modules.get(module_name)
+    if mod is None:
+        mod = importlib.import_module(module_name)
+        mod.__loaded_mtime_ns__ = mtime_ns
+        return mod
+    if force_reload or (
+        mtime_ns is not None and getattr(mod, "__loaded_mtime_ns__", None) != mtime_ns
+    ):
+        importlib.invalidate_caches()
+        mod = importlib.reload(mod)
+        mod.__loaded_mtime_ns__ = mtime_ns
+    return mod
+
+
+_prev_mod_mtimes = {
+    name: getattr(sys.modules.get(name), "__loaded_mtime_ns__", None)
+    for name in ("astryx_tokens", "scaling_stats", "charts")
+}
+_tokens_mod = _import_fresh("astryx_tokens")
+_tokens_reloaded = (
+    _prev_mod_mtimes["astryx_tokens"] is not None
+    and getattr(_tokens_mod, "__loaded_mtime_ns__", None) != _prev_mod_mtimes["astryx_tokens"]
+)
+_stats_mod = _import_fresh("scaling_stats")
+_stats_reloaded = (
+    _prev_mod_mtimes["scaling_stats"] is not None
+    and getattr(_stats_mod, "__loaded_mtime_ns__", None) != _prev_mod_mtimes["scaling_stats"]
+)
+_charts_mod = _import_fresh("charts", force_reload=(_tokens_reloaded or _stats_reloaded))
 
 import numpy as np
 import pandas as pd
@@ -25,7 +66,9 @@ from charts import (
     RAW_COLUMN_GROUPS,
     RAW_COLUMN_META,
     SUNBURST_MISSING_COLOR,
+    _fmt_explorer_value,
     _fmt_scale_value,
+    build_custom_explorer_chart,
     build_dataset_column_sunburst,
     build_dataset_coverage_bar,
     build_direct_scaling_chart,
@@ -44,11 +87,17 @@ from charts import (
 from scaling_stats import (
     ACCESS_OPTIONS,
     BENCHMARK_OPTIONS,
+    EXPLORER_VAR_META,
+    EXPLORER_VAR_OPTIONS,
     SCALE_META,
     SOURCE_REPO_URL,
+    _fmt_custom_rse_num,
+    _fmt_custom_slope_num,
     evaluate_line_table,
+    fit_custom_ols,
     fit_multi_ols,
     fit_simple_ols,
+    format_custom_ols_stat_line,
     format_ols_stat_line,
     format_p,
     format_p_short,
@@ -280,7 +329,7 @@ st.html(
         margin: 0;
     }}
 
-    /* ── 6-Tab Presentation Navigation Rail (`st.tabs`) ─────────────────────── */
+    /* ── 7-Tab Presentation Navigation Rail (`st.tabs`) ─────────────────────── */
     div[data-testid="stTabs"] [data-baseweb="tab-list"] {{
         background: var(--color-bg-muted);
         border: 1px solid var(--color-border);
@@ -295,20 +344,21 @@ st.html(
     }}
     div[data-testid="stTabs"] button[data-baseweb="tab"] {{
         flex: 1 1 auto;
+        min-width: 0;
         justify-content: center;
         border-radius: var(--radius-element);
-        padding: 0.45rem 0.42rem;
+        padding: 0.42rem 0.30rem;
         background: transparent;
         color: var(--color-text-secondary);
         font-family: var(--font-family-heading);
         font-weight: 600;
-        font-size: 0.79rem;
+        font-size: 0.75rem;
         transition: background-color var(--duration-fast) var(--ease-standard),
                     color var(--duration-fast) var(--ease-standard),
                     box-shadow var(--duration-fast) var(--ease-standard);
     }}
     div[data-testid="stTabs"] button[data-baseweb="tab"] p {{
-        font-size: 0.79rem;
+        font-size: 0.75rem;
         font-weight: 600;
         margin: 0;
         white-space: nowrap;
@@ -326,6 +376,17 @@ st.html(
         color: var(--color-on-dark);
         font-weight: 700;
     }}
+    @media (max-width: 1180px) {{
+        div[data-testid="stTabs"] [data-baseweb="tab-list"] {{
+            flex-wrap: wrap !important;
+            gap: 4px;
+        }}
+        div[data-testid="stTabs"] button[data-baseweb="tab"] {{
+            flex: 1 1 auto;
+            min-width: max-content;
+            padding: 0.42rem 0.62rem;
+        }}
+    }}
     @media (max-width: 720px) {{
         div[data-testid="stTabs"] [data-baseweb="tab-list"] {{
             display: grid;
@@ -334,8 +395,50 @@ st.html(
         }}
         div[data-testid="stTabs"] button[data-baseweb="tab"] {{
             width: 100%;
-            padding: 0.44rem 0.50rem;
+            min-width: 0;
+            padding: 0.44rem 0.40rem;
         }}
+        div[data-testid="stTabs"] button[data-baseweb="tab"]:last-of-type {{
+            grid-column: 1 / -1;
+        }}
+    }}
+
+    /* ── Tab 7 (Free Explorer) Preset Bar & Axis Controls ───────────────────── */
+    .explorer-bar-kicker {{
+        font-family: var(--font-family-heading);
+        font-size: 0.71rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        color: var(--color-text-secondary);
+        margin: 0 0 0.35rem 0;
+    }}
+    div.st-key-card_sec7_controls button[data-testid^="stBaseButton-"] {{
+        min-height: 2.08rem;
+        padding: 0.28rem 0.55rem;
+        border-radius: var(--radius-element);
+        font-family: var(--font-family-heading);
+        font-size: 0.76rem;
+        font-weight: 600;
+        white-space: nowrap;
+        transition: background-color var(--duration-fast) var(--ease-standard),
+                    border-color var(--duration-fast) var(--ease-standard),
+                    color var(--duration-fast) var(--ease-standard);
+    }}
+    div.st-key-card_sec7_controls button[data-testid="stBaseButton-secondary"] {{
+        background: var(--color-bg-body);
+        border: 1px solid var(--color-border-emphasized);
+        color: var(--color-text-primary);
+    }}
+    div.st-key-card_sec7_controls button[data-testid="stBaseButton-secondary"]:hover {{
+        background: var(--color-bg-muted);
+        border-color: var(--color-hero-end);
+    }}
+    div.st-key-card_sec7_controls div[data-testid="stRadio"] > div[role="radiogroup"] {{
+        flex-wrap: nowrap;
+        margin: 0.08rem 0 0 0;
+    }}
+    div.st-key-card_sec7_controls div[data-testid="stRadio"] div[role="radiogroup"] label[data-baseweb="radio"] {{
+        padding: 0.25rem 0.52rem;
     }}
 
     /* ── Elevated White Astryx Analytical Cards on #F1F4F7 Canvas ──────────── */
@@ -1046,6 +1149,333 @@ def _format_multi_header(res: dict) -> str:
     )
 
 
+EXPLORER_PRESETS: list[tuple[str, str, str, str, str]] = [
+    ("FLOP → LMSys Elo", "Training compute (FLOP)", "log10", "LMSys Elo", "선형"),
+    ("FLOP → GPQA", "Training compute (FLOP)", "log10", "GPQA", "선형"),
+    ("MMLU → BBH", "MMLU", "선형", "BBH", "선형"),
+    ("Active Params → FLOP", "Active Parameters", "log10", "Training compute (FLOP)", "log10"),
+]
+
+
+def _apply_explorer_preset(xv: str, xs: str, yv: str, ys: str) -> None:
+    st.session_state["sec7_x_var"] = xv
+    st.session_state["sec7_x_scale"] = xs
+    st.session_state["sec7_y_var"] = yv
+    st.session_state["sec7_y_scale"] = ys
+
+
+def _sync_x_scale_default() -> None:
+    xv = st.session_state.get("sec7_x_var", "Training compute (FLOP)")
+    meta = EXPLORER_VAR_META.get(xv, {})
+    st.session_state["sec7_x_scale"] = "log10" if meta.get("default_log", False) else "선형"
+
+
+def _sync_y_scale_default() -> None:
+    yv = st.session_state.get("sec7_y_var", "LMSys Elo")
+    meta = EXPLORER_VAR_META.get(yv, {})
+    st.session_state["sec7_y_scale"] = "log10" if meta.get("default_log", False) else "선형"
+
+
+def _fmt_pow10_mult(exp_val: float) -> str:
+    if not math.isfinite(exp_val):
+        return "-"
+    if -6.0 <= exp_val <= 6.0:
+        return f"{10.0 ** exp_val:.2f}배"
+    return f"10^({exp_val:+.2f})배"
+
+
+def _format_explorer_slope_short(reg: dict[str, Any]) -> tuple[str, str]:
+    """Return concise (label, value) pair for the right-side PLOT SUMMARY · CUSTOM slope row."""
+    x_meta = EXPLORER_VAR_META[reg["x_key"]]
+    y_meta = EXPLORER_VAR_META[reg["y_key"]]
+    x_log = bool(reg.get("x_log"))
+    y_log = bool(reg.get("y_log"))
+    b1 = float(reg["b1"])
+
+    if x_log and y_log:
+        return ("기울기 (탄력성)", f"{b1:+.3f} ({_fmt_pow10_mult(b1)}/10x)")
+    if x_log and not y_log:
+        return ("기울기 (10x)", _fmt_custom_slope_num(b1, y_meta["kind"], False))
+    if (not x_log) and y_log and x_meta["kind"] == "date":
+        return ("연간 성장", f"{_fmt_pow10_mult(b1)} / yr")
+    if (not x_log) and (not y_log) and x_meta["kind"] == "date":
+        return ("연간 기울기", f"{_fmt_custom_slope_num(b1, y_meta['kind'], False)} / yr")
+    return ("기울기 (b1)", _fmt_custom_slope_num(b1, y_meta["kind"], y_log))
+
+
+def _build_explorer_conclusion_rows(
+    view: pd.DataFrame,
+    x_key: str,
+    y_key: str,
+    x_log: bool,
+    y_log: bool,
+    reg: dict[str, Any],
+    show_reg: bool,
+) -> list[tuple[str, str, str]]:
+    """Generate 4 data-grounded plain-Korean conclusion & caution rows for Tab 07."""
+    x_meta = EXPLORER_VAR_META[x_key]
+    y_meta = EXPLORER_VAR_META[y_key]
+    n_view = max(len(view), 1)
+    n_x = int(reg.get("n_x_valid", 0))
+    n_y = int(reg.get("n_y_valid", 0))
+    cov_x = 100.0 * n_x / n_view
+    cov_y = 100.0 * n_y / n_view
+
+    if reg.get("same_var"):
+        return [
+            (
+                "실증 결론",
+                T.DATA_OPEN,
+                f"X축과 Y축에 동일한 변수({x_key})가 선택되어 회귀분석을 수행하지 않습니다. "
+                "서로 다른 두 변수를 선택하면 기울기·설명력(R²)·유의성 결론이 자동으로 계산됩니다.",
+            ),
+            (
+                "표본 · 결측 진단",
+                T.DATA_REG_LINE,
+                f"현재 필터({len(view)}종)에서 {x_key} 유효 표본은 n={n_x} ({cov_x:.1f}%)입니다.",
+            ),
+            (
+                "가정 · 강건성",
+                "#475569",
+                "서로 다른 두 변수를 선택하면 BP(등분산)·RESET(선형성) 검정과 OLS vs HC3 강건 표준오차 비교 결과가 표시됩니다.",
+            ),
+            (
+                "축 · 해석 유의",
+                "#475569",
+                "상단 프리셋(FLOP → LMSys Elo, FLOP → GPQA, MMLU → BBH, Active Params → FLOP)으로 대표 조합을 바로 확인할 수 있습니다.",
+            ),
+        ]
+
+    n_pair = int(reg.get("n", 0))
+    n_open = int(reg.get("n_open", 0))
+    n_closed = int(reg.get("n_closed", 0))
+    pair_pct = 100.0 * n_pair / n_view
+    o_pct = (100.0 * n_open / n_pair) if n_pair > 0 else 0.0
+    c_pct = (100.0 * n_closed / n_pair) if n_pair > 0 else 0.0
+
+    low_cov_notes: list[str] = []
+    if cov_x < 50.0:
+        low_cov_notes.append(f"{x_key}({cov_x:.1f}%)")
+    if cov_y < 50.0:
+        low_cov_notes.append(f"{y_key}({cov_y:.1f}%)")
+
+    sample_base = (
+        f"현재 필터({len(view)}종) 중 유효 쌍 표본은 n={n_pair} ({pair_pct:.1f}%)이며, "
+        f"Open {n_open}종({o_pct:.0f}%) · Closed {n_closed}종({c_pct:.0f}%)로 구성됩니다."
+    )
+    if n_pair < 4:
+        sample_warn = " 유효 쌍이 4개 미만이라 회귀 추정이 불가능합니다."
+        sample_clr = T.DATA_CLOSED
+    elif n_pair < 15:
+        extra = f" · {', '.join(low_cov_notes)} 관측률 50% 미만" if low_cov_notes else ""
+        sample_warn = f" 소표본(n < 15{extra}) 구간이므로 추정 계수가 일부 극단 모델에 민감하고 불확실성이 큽니다."
+        sample_clr = T.DATA_CLOSED
+    elif low_cov_notes:
+        sample_warn = (
+            f" {', '.join(low_cov_notes)}의 유효 관측률이 50% 미만으로 선택·결측 편향에 유의해야 합니다(결측 임의 대체 없음)."
+        )
+        sample_clr = T.DATA_CLOSED
+    else:
+        sample_warn = " 두 변수 모두 유효 관측률 50% 이상이며, 결측은 임의 대체 없이 교집합 쌍만 사용했습니다."
+        sample_clr = T.DATA_REG_LINE
+    sample_desc = sample_base + sample_warn
+
+    # Axis / interpretation caution text
+    scale_notes: list[str] = []
+    linear_scales = [
+        k for k, is_lg in ((x_key, x_log), (y_key, y_log))
+        if EXPLORER_VAR_META[k]["default_log"] and not is_lg
+    ]
+    log_benches = [
+        k for k, is_lg in ((x_key, x_log), (y_key, y_log))
+        if (not EXPLORER_VAR_META[k]["default_log"]) and is_lg
+    ]
+    if linear_scales:
+        scale_notes.append(
+            f"{', '.join(linear_scales)}에 선형 축이 적용되어 자릿수 격차(우측 치우침)로 상위 소수 모델의 레버리지가 커질 수 있으므로 자릿수 비교에는 log10 축을 권장합니다."
+        )
+    if log_benches:
+        scale_notes.append(
+            f"{', '.join(log_benches)}에 log10 축이 적용되어 절대 점수 차 대신 상대 비율 변화로 해석됩니다."
+        )
+    if not scale_notes:
+        axis_desc_head = (
+            f"X축({'log10' if x_log else '선형'}) · Y축({'log10' if y_log else '선형'}) 기준 분석입니다. "
+        )
+    else:
+        axis_desc_head = " ".join(scale_notes) + " "
+    axis_desc = (
+        f"{axis_desc_head}모든 결과는 통제 실험이 아닌 관측 자료의 상관관계이며(인과 해석 금지), "
+        "회귀선과 95% 신뢰·예측구간은 관측 범위 내부만 표시합니다(미래 외삽 금지)."
+    )
+
+    if not show_reg:
+        x_med_txt = _fmt_explorer_value(reg.get("x_raw_med", float("nan")), x_meta["kind"])
+        y_med_txt = _fmt_explorer_value(reg.get("y_raw_med", float("nan")), y_meta["kind"])
+        return [
+            (
+                "실증 결론",
+                T.DATA_OPEN,
+                f"사이드바에서 'OLS 회귀선 + 95% 신뢰구간'이 꺼져 있어 분포만 표시합니다. "
+                f"유효 쌍 n={n_pair}({pair_pct:.1f}%), {x_key} 중앙값 {x_med_txt}, {y_key} 중앙값 {y_med_txt}입니다.",
+            ),
+            ("표본 · 결측 진단", sample_clr, sample_desc),
+            (
+                "가정 · 강건성",
+                "#475569",
+                "사이드바에서 OLS 회귀선을 켜면 BP(등분산)·RESET(선형성) 검정과 OLS vs HC3 강건성 비교가 자동으로 표시됩니다.",
+            ),
+            ("축 · 해석 유의", "#475569", axis_desc),
+        ]
+
+    if not reg.get("ok"):
+        return [
+            (
+                "실증 결론",
+                T.DATA_CLOSED,
+                f"{x_key} → {y_key} 조합은 현재 필터 조건에서 유효 쌍이 부족하거나 분산이 0이라({reg.get('reason', 'n < 4')}) "
+                "단일 OLS 회귀를 적합할 수 없습니다. 사이드바 필터를 넓히거나 다른 변수를 선택해 주세요.",
+            ),
+            ("표본 · 결측 진단", sample_clr, sample_desc),
+            (
+                "가정 · 강건성",
+                "#475569",
+                "유효 쌍 표본 n ≥ 4 및 양 축의 분산이 확보되어야 LINE 가정 검정과 HC3 강건 표준오차를 산출할 수 있습니다.",
+            ),
+            ("축 · 해석 유의", "#475569", axis_desc),
+        ]
+
+    b1 = float(reg["b1"])
+    r2 = float(reg["r2"])
+    t_act = float(reg["t"])
+    p_act = float(reg["p"])
+    stat_sym = "z" if reg.get("use_hc3") else "t"
+    p_txt = format_p(p_act)
+    sig_act = math.isfinite(p_act) and p_act < 0.05
+    dir_txt = "양(+)의" if b1 > 0 else ("음(-)의" if b1 < 0 else "수평")
+    sig_clause = (
+        f"통계적으로 유의한 {dir_txt} 선형 경향이 관측됩니다"
+        if sig_act
+        else "유의수준 5%에서 통계적으로 유의한 선형 경향은 확인되지 않습니다"
+    )
+    stat_parenthetical = f"(R²={r2:.3f}, {stat_sym}={t_act:.2f}, {p_txt}, n={n_pair})"
+
+    if x_log and y_log:
+        eff_txt = (
+            f"로그-로그 탄력성 b1={b1:+.3f}로, {x_key} 값이 10배 커질 때 {y_key} 값은 평균 "
+            f"{_fmt_pow10_mult(b1)} 변화하며{stat_parenthetical}, {sig_clause}."
+        )
+    elif x_log and not y_log:
+        b1_s = _fmt_custom_slope_num(b1, y_meta["kind"], False)
+        unit_tail = "년" if y_meta["kind"] == "date" else ""
+        eff_txt = (
+            f"{x_key} 값이 10배 커질수록 {y_key} 값은 평균 {b1_s}{unit_tail} 변화하며"
+            f"{stat_parenthetical}, {sig_clause}."
+        )
+    elif (not x_log) and y_log:
+        if x_meta["kind"] == "date":
+            eff_txt = (
+                f"출시 시점이 1년 지날수록 {y_key} 값은 평균 {_fmt_pow10_mult(b1)}(log10 {b1:+.2f}/년) 변화하며"
+                f"{stat_parenthetical}, {sig_clause}."
+            )
+        elif x_meta["kind"] == "score01":
+            step_lg = b1 * 0.1
+            eff_txt = (
+                f"{x_key} 값이 0.10 높아질수록 {y_key} 값은 평균 {_fmt_pow10_mult(step_lg)}(log10 {step_lg:+.3f}) 변화하며"
+                f"{stat_parenthetical}, {sig_clause}."
+            )
+        elif x_meta["kind"] == "rating":
+            step_lg = b1 * 100.0
+            eff_txt = (
+                f"{x_key} 값이 100점 높아질수록 {y_key} 값은 평균 {_fmt_pow10_mult(step_lg)}(log10 {step_lg:+.3f}) 변화하며"
+                f"{stat_parenthetical}, {sig_clause}."
+            )
+        else:
+            eff_txt = (
+                f"{x_key} 선형 원척도 1단위당 log10({y_key}) 기울기는 {b1:+.2e}이며"
+                f"{stat_parenthetical}, {sig_clause}."
+            )
+    else:
+        if x_meta["kind"] == "date":
+            b1_s = _fmt_custom_slope_num(b1, y_meta["kind"], False)
+            eff_txt = (
+                f"출시 시점이 1년 지날수록 {y_key} 값은 평균 {b1_s} 변화하며"
+                f"{stat_parenthetical}, {sig_clause}."
+            )
+        elif x_meta["kind"] == "score01" and y_meta["kind"] == "score01":
+            eff_txt = (
+                f"{x_key} 값이 0.10 높아질수록 {y_key} 값은 평균 {b1 * 0.1:+.3f}(기울기 {b1:+.3f}) 변화하며"
+                f"{stat_parenthetical}, {sig_clause}."
+            )
+        elif x_meta["kind"] == "score01" and y_meta["kind"] == "rating":
+            eff_txt = (
+                f"{x_key} 값이 0.10 높아질수록 {y_key} 값은 평균 {b1 * 0.1:+.1f} 변화하며"
+                f"{stat_parenthetical}, {sig_clause}."
+            )
+        elif x_meta["kind"] == "rating" and y_meta["kind"] == "score01":
+            eff_txt = (
+                f"{x_key} 값이 100점 높아질수록 {y_key} 값은 평균 {b1 * 100.0:+.3f} 변화하며"
+                f"{stat_parenthetical}, {sig_clause}."
+            )
+        elif x_meta["kind"] == "rating" and y_meta["kind"] == "rating":
+            eff_txt = (
+                f"{x_key} 값이 100점 높아질수록 {y_key} 값은 평균 {b1 * 100.0:+.1f}(기울기 {b1:+.3f}) 변화하며"
+                f"{stat_parenthetical}, {sig_clause}."
+            )
+        else:
+            b1_s = _fmt_custom_slope_num(b1, y_meta["kind"], False)
+            eff_txt = (
+                f"{x_key} 선형 원척도 기준 기울기는 {b1_s}{stat_parenthetical}이며, {sig_clause}."
+            )
+
+    # LINE (BP + RESET) & OLS vs HC3 robustness summary
+    line = reg.get("line") or {}
+    bp_p = line.get("bp_p")
+    reset_p = line.get("reset_p")
+    if bp_p is None or not math.isfinite(bp_p):
+        bp_txt = "BP 검정 불가"
+    elif bp_p < 0.05:
+        bp_txt = f"BP {format_p(bp_p)} (이분산 경고)"
+    else:
+        bp_txt = f"BP {format_p(bp_p)} (등분산 양호)"
+
+    if reset_p is None or not math.isfinite(reset_p):
+        reset_txt = "RESET 검정 불가"
+    elif reset_p < 0.05:
+        reset_txt = f"RESET {format_p(reset_p)} (비선형·포화 가능)"
+    else:
+        reset_txt = f"RESET {format_p(reset_p)} (선형성 양호)"
+
+    t_std = float(reg["t_std"])
+    p_std = float(reg["p_std"])
+    t_hc3 = float(reg["t_hc3"])
+    p_hc3 = float(reg["p_hc3"])
+    ols_sig = math.isfinite(p_std) and p_std < 0.05
+    hc3_sig = math.isfinite(p_hc3) and p_hc3 < 0.05
+
+    if ols_sig and hc3_sig:
+        robust_note = "OLS와 HC3 모두 유의(p < 0.05)해 이분산 보정 후에도 결론이 유지됩니다."
+        robust_clr = "#0F766E"
+    elif ols_sig != hc3_sig:
+        robust_note = "OLS와 HC3의 5% 유의성 판정이 달라져 이분산 영향에 각별히 주의해야 합니다."
+        robust_clr = "#B84D00"
+    else:
+        robust_note = "OLS와 HC3 모두 5% 기준 비유의로 일관됩니다."
+        robust_clr = "#475569"
+
+    diag_desc = (
+        f"{bp_txt} · {reset_txt} | "
+        f"OLS t={t_std:.2f} ({format_p(p_std)}) vs HC3 z={t_hc3:.2f} ({format_p(p_hc3)}) — {robust_note}"
+    )
+
+    return [
+        ("실증 결론", T.DATA_OPEN if sig_act else "#475569", eff_txt),
+        ("표본 · 결측 진단", sample_clr, sample_desc),
+        ("가정 · 강건성 (LINE · HC3)", robust_clr, diag_desc),
+        ("축 · 해석 유의", "#475569", axis_desc),
+    ]
+
+
 def main() -> None:
     try:
         data, baselines, raw_cols = load_scaling_data()
@@ -1161,8 +1591,8 @@ def main() -> None:
     }
     scale_options = list(scale_label_to_key.keys())
 
-    # ── 6-Tab Focused Presentation Structure (Raw Data -> Time -> Scaling -> Multi -> Diag) ─
-    tab_raw, tab1, tab2, tab3, tab4, tab5 = st.tabs(
+    # ── 7-Tab Presentation Structure (Frozen Tabs 01–06 + Tab 07 Free Explorer) ─
+    tab_raw, tab1, tab2, tab3, tab4, tab5, tab_explore = st.tabs(
         [
             "01 · 원자료",
             "02 · 시간 추이",
@@ -1170,6 +1600,7 @@ def main() -> None:
             "04 · 스케일링 법칙",
             "05 · 다중 회귀",
             "06 · 회귀 진단",
+            "07 · 자유 탐색",
         ]
     )
 
@@ -2145,6 +2576,222 @@ def main() -> None:
                 "<table class='col-guide-table'>"
                 "<thead><tr><th>구분</th><th>데이터 근거 및 해석 주의사항</th></tr></thead>"
                 f"<tbody>{limit_html}</tbody>"
+                "</table>",
+                unsafe_allow_html=True,
+            )
+
+    # ── TAB 7: Free Explorer (13 Numeric/Date Variables + Auto Conclusions) ──
+    with tab_explore:
+        explore_note = (
+            "※ 원자료의 13개 수치·날짜 변수를 자유롭게 조합해 산점도·단일 OLS·LINE/HC3 진단과 "
+            "자동 해석 결론을 즉시 확인합니다. (유효 관측률 50% 미만 보조·소표본 벤치마크는 결측 편향 유의)"
+        )
+        st.markdown(
+            f"<div class='y-axis-note'>{html.escape(explore_note, quote=True)}</div>",
+            unsafe_allow_html=True,
+        )
+
+        # Initialize Tab 7 session state cleanly before instantiating any widgets
+        if st.session_state.get("sec7_x_var") not in EXPLORER_VAR_OPTIONS:
+            st.session_state["sec7_x_var"] = "Training compute (FLOP)"
+        if st.session_state.get("sec7_y_var") not in EXPLORER_VAR_OPTIONS:
+            st.session_state["sec7_y_var"] = "LMSys Elo"
+        if st.session_state.get("sec7_x_scale") not in ("log10", "선형"):
+            st.session_state["sec7_x_scale"] = (
+                "log10" if EXPLORER_VAR_META[st.session_state["sec7_x_var"]]["default_log"] else "선형"
+            )
+        if st.session_state.get("sec7_y_scale") not in ("선형", "log10"):
+            st.session_state["sec7_y_scale"] = (
+                "log10" if EXPLORER_VAR_META[st.session_state["sec7_y_var"]]["default_log"] else "선형"
+            )
+        if not EXPLORER_VAR_META[st.session_state["sec7_x_var"]]["allow_log"]:
+            st.session_state["sec7_x_scale"] = "선형"
+        if not EXPLORER_VAR_META[st.session_state["sec7_y_var"]]["allow_log"]:
+            st.session_state["sec7_y_scale"] = "선형"
+
+        with st.container(border=True, key="card_sec7_controls"):
+            st.markdown("<div class='explorer-bar-kicker'>빠른 프리셋</div>", unsafe_allow_html=True)
+            preset_cols = st.columns(len(EXPLORER_PRESETS), gap="small")
+            cur_combo = (
+                st.session_state["sec7_x_var"],
+                st.session_state["sec7_x_scale"],
+                st.session_state["sec7_y_var"],
+                st.session_state["sec7_y_scale"],
+            )
+            for idx, (p_label, p_xv, p_xs, p_yv, p_ys) in enumerate(EXPLORER_PRESETS):
+                is_active_preset = cur_combo == (p_xv, p_xs, p_yv, p_ys)
+                with preset_cols[idx]:
+                    st.button(
+                        p_label,
+                        key=f"sec7_preset_{idx}",
+                        type="primary" if is_active_preset else "secondary",
+                        width="stretch",
+                        on_click=_apply_explorer_preset,
+                        args=(p_xv, p_xs, p_yv, p_ys),
+                    )
+
+            ctrl_x_var, ctrl_x_sc, ctrl_y_var, ctrl_y_sc = st.columns([1.65, 0.85, 1.65, 0.85], gap="small")
+            with ctrl_x_var:
+                x_var = st.selectbox(
+                    "X축 변수",
+                    options=EXPLORER_VAR_OPTIONS,
+                    key="sec7_x_var",
+                    on_change=_sync_x_scale_default,
+                )
+            x_allow_log = bool(EXPLORER_VAR_META[x_var]["allow_log"])
+            with ctrl_x_sc:
+                x_scale_choice = st.radio(
+                    "X축 스케일",
+                    options=["log10", "선형"],
+                    horizontal=True,
+                    disabled=not x_allow_log,
+                    key="sec7_x_scale",
+                )
+            with ctrl_y_var:
+                y_var = st.selectbox(
+                    "Y축 변수",
+                    options=EXPLORER_VAR_OPTIONS,
+                    key="sec7_y_var",
+                    on_change=_sync_y_scale_default,
+                )
+            y_allow_log = bool(EXPLORER_VAR_META[y_var]["allow_log"])
+            with ctrl_y_sc:
+                y_scale_choice = st.radio(
+                    "Y축 스케일",
+                    options=["선형", "log10"],
+                    horizontal=True,
+                    disabled=not y_allow_log,
+                    key="sec7_y_scale",
+                )
+
+        x_is_log = bool(x_allow_log and x_scale_choice == "log10")
+        y_is_log = bool(y_allow_log and y_scale_choice == "log10")
+        reg_custom = fit_custom_ols(
+            view,
+            x_key=x_var,
+            y_key=y_var,
+            x_log=x_is_log,
+            y_log=y_is_log,
+            use_hc3=use_hc3,
+        )
+
+        if show_summary:
+            col_t7_chart, col_t7_side = st.columns([2.7, 1.3], gap="medium")
+        else:
+            col_t7_chart, col_t7_side = st.container(), None
+
+        x_title_tag = f"{x_var} (log10)" if x_is_log else x_var
+        y_title_tag = f"{y_var} (log10)" if y_is_log else y_var
+        pair_n7 = int(reg_custom.get("n", 0))
+
+        with col_t7_chart:
+            with st.container(border=True, key="card_sec7_chart"):
+                if reg_custom.get("same_var"):
+                    t7_title = f"{x_var} vs {y_var} (동일 변수)"
+                else:
+                    t7_title = f"{x_title_tag} vs {y_title_tag} (n={pair_n7})"
+                st.markdown(
+                    f"<div class='panel-title'>{html.escape(t7_title, quote=True)}</div>",
+                    unsafe_allow_html=True,
+                )
+
+                if reg_custom.get("same_var"):
+                    st.info(
+                        f"X축과 Y축에 동일한 변수('{x_var}')가 선택되었습니다. "
+                        "서로 다른 두 변수를 선택하거나 상단 프리셋을 클릭해 주세요."
+                    )
+                else:
+                    if show_reg:
+                        c_stat_line = format_custom_ols_stat_line(reg_custom)
+                        st.markdown(
+                            f"<div class='panel-stat'>{html.escape(c_stat_line, quote=True)}</div>",
+                            unsafe_allow_html=True,
+                        )
+                    if pair_n7 > 0:
+                        fig_custom = build_custom_explorer_chart(
+                            df=view,
+                            x_key=x_var,
+                            y_key=y_var,
+                            x_log=x_is_log,
+                            y_log=y_is_log,
+                            reg=reg_custom,
+                            show_reg=show_reg,
+                            show_pi=show_pi,
+                        )
+                        st.plotly_chart(fig_custom, width="stretch", theme=None, config=PLOTLY_CONFIG)
+                    else:
+                        st.info(f"{x_var} vs {y_var}: 현재 필터 조건에서 유효 쌍 표본이 없습니다 (n=0).")
+
+        if col_t7_side is not None:
+            with col_t7_side:
+                n_o7 = int(reg_custom.get("n_open", 0))
+                n_c7 = int(reg_custom.get("n_closed", 0))
+                o_pct7 = (100.0 * n_o7 / pair_n7) if pair_n7 > 0 else 0.0
+                c_pct7 = (100.0 * n_c7 / pair_n7) if pair_n7 > 0 else 0.0
+                if reg_custom.get("same_var"):
+                    rows_t7 = [
+                        ("상태", "동일 변수 (X = Y)"),
+                        ("유효 표본", f"n={pair_n7} / {len(view)}"),
+                    ]
+                elif pair_n7 > 0:
+                    x_kind7 = EXPLORER_VAR_META[x_var]["kind"]
+                    y_kind7 = EXPLORER_VAR_META[y_var]["kind"]
+                    o_med7 = reg_custom.get("open_y_med", float("nan"))
+                    c_med7 = reg_custom.get("closed_y_med", float("nan"))
+                    o_med_s = f"{_fmt_explorer_value(o_med7, y_kind7)} (n={n_o7})" if n_o7 > 0 else "-"
+                    c_med_s = f"{_fmt_explorer_value(c_med7, y_kind7)} (n={n_c7})" if n_c7 > 0 else "-"
+                    rows_t7 = [
+                        ("유효 쌍 표본", f"n={pair_n7} ({100.0 * pair_n7 / max(len(view), 1):.0f}%)"),
+                        ("X 중앙값", _fmt_explorer_value(reg_custom.get("x_raw_med", float("nan")), x_kind7)),
+                        ("Y 중앙값", _fmt_explorer_value(reg_custom.get("y_raw_med", float("nan")), y_kind7)),
+                        ("Open Y 중앙값", o_med_s),
+                        ("Closed Y 중앙값", c_med_s),
+                    ]
+                    if show_reg and reg_custom.get("ok"):
+                        slope_k, slope_v = _format_explorer_slope_short(reg_custom)
+                        rse_s7 = _fmt_custom_rse_num(float(reg_custom["rse"]), y_kind7, y_is_log)
+                        rows_t7.append((slope_k, slope_v))
+                        rows_t7.append(("p-value", format_p_short(reg_custom["p"])))
+                        rows_t7.append(("R² / RSE", f"{reg_custom['r2']:.3f} / {rse_s7}"))
+                        hc3_z7 = reg_custom.get("t_hc3")
+                        hc3_z_s = f"{hc3_z7:.2f}" if pd.notna(hc3_z7) else "-"
+                        rows_t7.append(("HC3 z (p)", f"{hc3_z_s} ({format_p_short(reg_custom.get('p_hc3'))})"))
+                else:
+                    rows_t7 = [("유효 쌍 표본", "n=0")]
+
+                _render_summary_card(
+                    kicker="PLOT SUMMARY · CUSTOM",
+                    left_pct=o_pct7,
+                    right_pct=c_pct7,
+                    left_cap=f"Open {n_o7} ({o_pct7:.0f}%)",
+                    right_cap=f"Closed {n_c7} ({c_pct7:.0f}%)",
+                    rows=rows_t7,
+                )
+
+        with st.container(border=True, key="card_sec7_conclusion"):
+            st.markdown("<div class='panel-title'>자동 해석 · 결론</div>", unsafe_allow_html=True)
+            c7_rows = _build_explorer_conclusion_rows(
+                view=view,
+                x_key=x_var,
+                y_key=y_var,
+                x_log=x_is_log,
+                y_log=y_is_log,
+                reg=reg_custom,
+                show_reg=show_reg,
+            )
+            c7_html = "".join(
+                f"<tr>"
+                f"<td><span class='col-guide-role'>"
+                f"<span class='sunburst-swatch' style='background:{clr};'></span>"
+                f"{html.escape(tag)}</span></td>"
+                f"<td>{html.escape(desc)}</td>"
+                f"</tr>"
+                for tag, clr, desc in c7_rows
+            )
+            st.markdown(
+                "<table class='col-guide-table'>"
+                "<thead><tr><th>구분</th><th>데이터 기반 자동 해석 및 주의사항</th></tr></thead>"
+                f"<tbody>{c7_html}</tbody>"
                 "</table>",
                 unsafe_allow_html=True,
             )

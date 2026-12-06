@@ -14,7 +14,7 @@ import pandas as pd
 import plotly.graph_objects as go
 
 import astryx_tokens as T
-from scaling_stats import ACCESS_OPTIONS, SCALE_META, format_p
+from scaling_stats import ACCESS_OPTIONS, EXPLORER_VAR_META, SCALE_META, format_p
 
 FONT_FAMILY = T.FONT_FAMILY_BODY
 
@@ -144,12 +144,12 @@ def _add_regression_layers(
     if not reg.get("ok"):
         return
 
-    xg = 10.0 ** reg["x_grid"] if x_is_log10 else reg["x_grid"]
-    yhat = 10.0 ** reg["y_hat"] if y_is_log10 else reg["y_hat"]
-    ci_lo = 10.0 ** reg["mean_ci_low"] if y_is_log10 else reg["mean_ci_low"]
-    ci_hi = 10.0 ** reg["mean_ci_high"] if y_is_log10 else reg["mean_ci_high"]
-    pi_lo = 10.0 ** reg["obs_ci_low"] if y_is_log10 else reg["obs_ci_low"]
-    pi_hi = 10.0 ** reg["obs_ci_high"] if y_is_log10 else reg["obs_ci_high"]
+    xg = 10.0 ** np.clip(reg["x_grid"], -300.0, 300.0) if x_is_log10 else reg["x_grid"]
+    yhat = 10.0 ** np.clip(reg["y_hat"], -300.0, 300.0) if y_is_log10 else reg["y_hat"]
+    ci_lo = 10.0 ** np.clip(reg["mean_ci_low"], -300.0, 300.0) if y_is_log10 else reg["mean_ci_low"]
+    ci_hi = 10.0 ** np.clip(reg["mean_ci_high"], -300.0, 300.0) if y_is_log10 else reg["mean_ci_high"]
+    pi_lo = 10.0 ** np.clip(reg["obs_ci_low"], -300.0, 300.0) if y_is_log10 else reg["obs_ci_low"]
+    pi_hi = 10.0 ** np.clip(reg["obs_ci_high"], -300.0, 300.0) if y_is_log10 else reg["obs_ci_high"]
 
     if show_pi:
         fig.add_trace(
@@ -1761,4 +1761,366 @@ def build_open_closed_coverage_bar(df: pd.DataFrame) -> go.Figure:
         linecolor=AXIS_LINE_COLOR,
         zeroline=False,
     )
+    return fig
+
+
+# ── Tab 7 (07 · 자유 탐색): Custom 13-Variable Interactive Explorer Scatter ──
+def _fmt_explorer_value(val: float, kind: str) -> str:
+    """Format a single raw value for hover tooltips and summary cards across all 13 variables."""
+    if val is None or not math.isfinite(val):
+        return "-"
+    if kind == "date":
+        yr = int(math.floor(val))
+        mo = min(12, max(1, int(round((val - yr) * 12)) + 1))
+        return f"{yr}-{mo:02d}"
+    if kind == "flop":
+        return _fmt_scale_value(val, "log10_flop") if val > 0 else f"{val:.2e}"
+    if kind == "params":
+        return _fmt_scale_value(val, "log10_params") if val > 0 else f"{val:.2e}"
+    if kind == "dataset":
+        return _fmt_scale_value(val, "log10_dataset") if val > 0 else f"{val:.2e}"
+    if kind == "rating":
+        return f"{val:,.0f}"
+    if kind == "score01":
+        return f"{val:.3f}"
+    return f"{val:,.3g}"
+
+
+def _linear_scale_ticks(lo: float, hi: float, kind: str) -> tuple[list[float], list[str]]:
+    """Compute clean human-readable linear ticks (M/B/T or n×10^k) for raw scale variables."""
+    span = hi - lo
+    if not math.isfinite(span) or span <= 0:
+        return [lo], [_fmt_explorer_value(lo, kind)]
+    raw_step = span / 5.0
+    mag = 10.0 ** math.floor(math.log10(raw_step))
+    norm = raw_step / mag
+    if norm <= 1.5:
+        step = 1.0 * mag
+    elif norm <= 3.0:
+        step = 2.0 * mag
+    elif norm <= 7.0:
+        step = 5.0 * mag
+    else:
+        step = 10.0 * mag
+
+    start = math.ceil(lo / step - 1e-9) * step
+    ticks: list[float] = []
+    cur = start
+    while cur <= hi + step * 1e-6 and len(ticks) < 12:
+        ticks.append(0.0 if abs(cur) < step * 1e-9 else float(cur))
+        cur += step
+    if not ticks:
+        ticks = [lo, hi]
+
+    labels: list[str] = []
+    for t in ticks:
+        if t == 0.0:
+            labels.append("0")
+            continue
+        sign = "-" if t < 0 else ""
+        at = abs(t)
+        if kind == "flop":
+            exp = int(math.floor(math.log10(at)))
+            mant = at / (10.0 ** exp)
+            m_str = f"{mant:.0f}" if abs(mant - round(mant)) < 0.05 else f"{mant:.1f}"
+            labels.append(f"{sign}{m_str}×{_fmt_pow10(exp)}")
+        elif kind in ("params", "dataset"):
+            if at >= 1e12:
+                v = at / 1e12
+                labels.append(f"{sign}{v:.0f}T" if abs(v - round(v)) < 0.05 else f"{sign}{v:.1f}T")
+            elif at >= 1e9:
+                v = at / 1e9
+                labels.append(f"{sign}{v:.0f}B" if abs(v - round(v)) < 0.05 else f"{sign}{v:.1f}B")
+            elif at >= 1e6:
+                v = at / 1e6
+                labels.append(f"{sign}{v:.0f}M" if abs(v - round(v)) < 0.05 else f"{sign}{v:.1f}M")
+            else:
+                labels.append(f"{t:,.0f}")
+        else:
+            labels.append(f"{t:,.3g}")
+    return ticks, labels
+
+
+def _explorer_axis_spec(
+    vals: pd.Series,
+    var_key: str,
+    kind: str,
+    is_log: bool,
+    is_y: bool,
+    reg: dict[str, Any],
+    show_reg: bool,
+    show_pi: bool,
+    random_baseline: float | None,
+) -> tuple[dict[str, Any], list[float]]:
+    """Return Plotly axis update kwargs and coordinate range (log10 if log axis, raw if linear)."""
+    default_log = EXPLORER_VAR_META[var_key]["default_log"]
+    if is_log:
+        title_txt = f"{var_key} (log10)"
+    elif kind == "date":
+        title_txt = "Date"
+    elif default_log:
+        title_txt = f"{var_key} (선형)"
+    else:
+        title_txt = var_key
+
+    if is_y:
+        if len(title_txt) > 22 and " (" in title_txt:
+            title_txt = title_txt.replace(" (", "<br>(", 1)
+        elif title_txt == "SEAL Instruction Following":
+            title_txt = "SEAL Instruction<br>Following"
+
+    common: dict[str, Any] = dict(
+        tickfont=dict(size=12, color=MUTED_COLOR),
+        showgrid=True,
+        gridcolor=GRID_COLOR if is_y else X_GRID_COLOR,
+        linecolor=AXIS_LINE_COLOR,
+        zeroline=False,
+    )
+    if is_y:
+        common["title"] = dict(text=title_txt, standoff=8, font=dict(size=12.5, color=TEXT_COLOR))
+    else:
+        common["title_text"] = title_txt
+        common["title_font"] = dict(size=12.5, color=TEXT_COLOR)
+        common["tickangle"] = 0
+
+    clean = pd.to_numeric(vals, errors="coerce").dropna()
+    if is_log:
+        clean = clean[clean > 0]
+        if clean.empty:
+            common["type"] = "log"
+            return common, [0.0, 1.0]
+
+        if kind in ("flop", "params", "dataset"):
+            kind_map = {"flop": "log10_flop", "params": "log10_params", "dataset": "log10_dataset"}
+            tickvals, ticktext, coord_range = _log_axis_ticks(clean, kind_map[kind])
+        else:
+            min_log = math.log10(float(clean.min()))
+            max_log = math.log10(float(clean.max()))
+            pad = max((max_log - min_log) * 0.14, 0.08)
+            coord_range = [min_log - pad, max_log + pad]
+            if kind == "score01":
+                cands = [0.05, 0.1, 0.15, 0.2, 0.25, 0.35, 0.5, 0.75, 1.0]
+                tickvals = [v for v in cands if coord_range[0] <= math.log10(v) <= coord_range[1]]
+                if len(tickvals) < 2:
+                    tickvals = [float(10.0 ** e) for e in np.linspace(min_log, max_log, 4)]
+                ticktext = [f"{v:.2f}" for v in tickvals]
+            else:
+                cands = [500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500]
+                tickvals = [float(v) for v in cands if coord_range[0] <= math.log10(v) <= coord_range[1]]
+                if len(tickvals) > 6:
+                    tickvals = tickvals[::2]
+                if len(tickvals) < 2:
+                    tickvals = [float(10.0 ** e) for e in np.linspace(min_log, max_log, 4)]
+                ticktext = [f"{v:,.0f}" for v in tickvals]
+
+        if is_y and show_reg and reg.get("ok"):
+            data_span = max(coord_range[1] - coord_range[0], 0.3)
+            lo_cap = coord_range[0] - data_span * 1.2
+            hi_cap = coord_range[1] + data_span * 1.2
+            ci_lo = float(np.nanmin(reg["mean_ci_low"]))
+            ci_hi = float(np.nanmax(reg["mean_ci_high"]))
+            coord_range = [
+                max(lo_cap, min(coord_range[0], ci_lo - 0.10)),
+                min(hi_cap, max(coord_range[1], ci_hi + 0.10)),
+            ]
+            if show_pi:
+                pi_lo = float(np.nanmin(reg["obs_ci_low"]))
+                pi_hi = float(np.nanmax(reg["obs_ci_high"]))
+                coord_range = [
+                    max(lo_cap, min(coord_range[0], pi_lo - 0.10)),
+                    min(hi_cap, max(coord_range[1], pi_hi + 0.10)),
+                ]
+
+        common.update(
+            type="log",
+            tickvals=tickvals,
+            ticktext=ticktext,
+            range=coord_range,
+        )
+        return common, coord_range
+
+    # Linear axis
+    if clean.empty:
+        return common, [0.0, 1.0]
+
+    lo = float(clean.min())
+    hi = float(clean.max())
+
+    if kind == "date":
+        pad = max((hi - lo) * 0.06, 0.22)
+        coord_range = [lo - pad, hi + pad]
+        common.update(range=coord_range, dtick=1, tickformat="d")
+        return common, coord_range
+
+    if is_y and show_reg and reg.get("ok"):
+        lo = min(lo, float(np.nanmin(reg["mean_ci_low"])))
+        hi = max(hi, float(np.nanmax(reg["mean_ci_high"])))
+        if show_pi:
+            lo = min(lo, float(np.nanmin(reg["obs_ci_low"])))
+            hi = max(hi, float(np.nanmax(reg["obs_ci_high"])))
+
+    if kind == "score01":
+        if is_y and random_baseline is not None:
+            y_lo = min(0.0, lo - 0.03)
+            y_hi = max(1.04, hi + 0.04)
+            coord_range = [y_lo, y_hi]
+            common.update(range=coord_range, tickvals=[0.0, 0.25, 0.50, 0.75, 1.00], tickformat=".2f")
+        else:
+            pad = max((hi - lo) * 0.10, 0.04)
+            coord_range = [max(0.0, lo - pad) if lo >= 0 else lo - pad, min(1.04, hi + pad) if hi <= 1.0 else hi + pad]
+            common.update(range=coord_range, tickformat=".2f")
+        return common, coord_range
+
+    if kind == "rating":
+        pad = max((hi - lo) * 0.10, 28.0)
+        coord_range = [lo - pad, hi + pad]
+        common.update(range=coord_range, tickformat="d")
+        return common, coord_range
+
+    # Linear scale variable (flop / params / dataset)
+    base_lo = min(0.0, lo) if lo > 0 and (hi - lo) > 0 else lo
+    pad = max((hi - base_lo) * 0.08, abs(hi) * 0.05 if hi != 0 else 1.0)
+    coord_range = [base_lo - pad * 0.35 if base_lo == 0.0 else base_lo - pad, hi + pad]
+    tickvals, ticktext = _linear_scale_ticks(max(coord_range[0], 0.0) if base_lo == 0.0 else coord_range[0], coord_range[1], kind)
+    common.update(range=coord_range, tickvals=tickvals, ticktext=ticktext)
+    return common, coord_range
+
+
+def build_custom_explorer_chart(
+    df: pd.DataFrame,
+    x_key: str,
+    y_key: str,
+    x_log: bool,
+    y_log: bool,
+    reg: dict[str, Any],
+    show_reg: bool,
+    show_pi: bool,
+) -> go.Figure:
+    """Tab 07 (Free Explorer) pure-Plotly scatter across any pair of the 13 numeric/date variables."""
+    x_meta = EXPLORER_VAR_META[x_key]
+    y_meta = EXPLORER_VAR_META[y_key]
+    x_col = x_meta["col"]
+    y_col = y_meta["col"]
+    x_is_log = bool(x_log and x_meta["allow_log"])
+    y_is_log = bool(y_log and y_meta["allow_log"])
+
+    sub = df.dropna(subset=[x_col, y_col]).copy()
+    sub[x_col] = pd.to_numeric(sub[x_col], errors="coerce")
+    sub[y_col] = pd.to_numeric(sub[y_col], errors="coerce")
+    sub = sub.dropna(subset=[x_col, y_col])
+    if x_is_log:
+        sub = sub[sub[x_col] > 0]
+    if y_is_log:
+        sub = sub[sub[y_col] > 0]
+    sub = sub.sort_values(x_col)
+
+    fig = go.Figure()
+    if sub.empty:
+        _base_layout(fig, height=430, margin=dict(l=82, r=28, t=46, b=48), show_legend=False)
+        return fig
+
+    if show_reg and reg.get("ok"):
+        _add_regression_layers(
+            fig,
+            reg,
+            show_pi=show_pi,
+            x_is_log10=x_is_log,
+            y_is_log10=y_is_log,
+            show_band_legend=True,
+        )
+
+    for acc_label in ACCESS_OPTIONS:
+        part = sub[sub["_access"] == acc_label]
+        if part.empty:
+            continue
+        st_cfg = ACCESS_STYLE[acc_label]
+        x_txts = [
+            str(d) if x_meta["kind"] == "date" else _fmt_explorer_value(float(v), x_meta["kind"])
+            for v, d in zip(part[x_col], part["_date_str"])
+        ]
+        y_txts = [
+            str(d) if y_meta["kind"] == "date" else _fmt_explorer_value(float(v), y_meta["kind"])
+            for v, d in zip(part[y_col], part["_date_str"])
+        ]
+        custom = np.stack(
+            [
+                part["_system"].to_numpy(),
+                part["_date_str"].to_numpy(),
+                part["_access"].to_numpy(),
+                np.asarray(x_txts, dtype=object),
+                np.asarray(y_txts, dtype=object),
+            ],
+            axis=-1,
+        )
+        date_line = "" if ("Date" in (x_key, y_key)) else "Date: %{customdata[1]}<br>"
+        fig.add_trace(
+            go.Scatter(
+                x=part[x_col],
+                y=part[y_col],
+                mode="markers",
+                name=f"{acc_label} (n={len(part)})",
+                showlegend=True,
+                marker=dict(
+                    color=st_cfg["fill"],
+                    symbol=st_cfg["symbol"],
+                    size=9.5,
+                    line=dict(color=st_cfg["line"], width=1.5),
+                ),
+                customdata=custom,
+                hovertemplate=(
+                    "<b>%{customdata[0]}</b> (%{customdata[2]})<br>"
+                    f"{date_line}"
+                    f"{x_key}: <b>%{{customdata[3]}}</b><br>"
+                    f"{y_key}: <b>%{{customdata[4]}}</b><extra></extra>"
+                ),
+            )
+        )
+
+    ref_y_val: float | None = None
+    if (not y_is_log) and (y_meta["random_baseline"] is not None):
+        ref_y_val = float(y_meta["random_baseline"])
+        fig.add_hline(
+            y=ref_y_val,
+            line_dash="dot",
+            line_color=AXIS_LINE_COLOR,
+            line_width=1.3,
+            annotation_text=f"Random chance ({ref_y_val:.2f})",
+            annotation_position="bottom right",
+            annotation_font=dict(size=12, color=MUTED_COLOR),
+        )
+
+    x_axis_kwargs, x_coord_range = _explorer_axis_spec(
+        sub[x_col], x_key, x_meta["kind"], x_is_log, False, reg, show_reg, show_pi, None
+    )
+    y_axis_kwargs, y_coord_range = _explorer_axis_spec(
+        sub[y_col], y_key, y_meta["kind"], y_is_log, True, reg, show_reg, show_pi, ref_y_val
+    )
+
+    # Objective yearly #1 auto-labels with collision avoidance in plotted coordinate space
+    landmarks = _select_yearly_top_models(sub, y_col)
+    xs_coord = np.log10(sub[x_col].to_numpy(dtype=float)) if x_is_log else sub[x_col].to_numpy(dtype=float)
+    ys_coord = np.log10(sub[y_col].to_numpy(dtype=float)) if y_is_log else sub[y_col].to_numpy(dtype=float)
+    placed: list[tuple[float, float, float, float]] = []
+    for _, row in landmarks.iterrows():
+        xv = float(row[x_col])
+        yv = float(row[y_col])
+        ax_coord = math.log10(xv) if x_is_log else xv
+        ay_coord = math.log10(yv) if y_is_log else yv
+        label_txt = str(row["_system"])
+        ax_px, ay_px = _compute_landmark_offset(
+            xs_coord,
+            ys_coord,
+            ax_coord,
+            ay_coord,
+            x_coord_range,
+            y_coord_range,
+            placed,
+            ref_y=ref_y_val,
+            label_text=label_txt,
+        )
+        fig.add_annotation(x=ax_coord, y=ay_coord, **_annotation_style(ax_px, ay_px, label_txt))
+
+    _base_layout(fig, height=430, margin=dict(l=82, r=28, t=46, b=48), show_legend=True)
+    fig.update_xaxes(**x_axis_kwargs)
+    fig.update_yaxes(**y_axis_kwargs)
     return fig
