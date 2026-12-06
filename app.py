@@ -55,7 +55,7 @@ _stats_reloaded = (
     _prev_mod_mtimes["scaling_stats"] is not None
     and getattr(_stats_mod, "__loaded_mtime_ns__", None) != _prev_mod_mtimes["scaling_stats"]
 )
-_charts_mod = _import_fresh("charts", force_reload=(_tokens_reloaded or _stats_reloaded))
+_import_fresh("charts", force_reload=(_tokens_reloaded or _stats_reloaded))
 
 import numpy as np
 import pandas as pd
@@ -83,6 +83,8 @@ from charts import (
     build_time_scale_chart,
     compute_shared_perf_y_range,
     compute_shared_time_range,
+    get_sunburst_focus_details,
+    resolve_sunburst_parent_map,
 )
 from scaling_stats import (
     ACCESS_OPTIONS,
@@ -328,6 +330,54 @@ st.html(
         font-variant-numeric: tabular-nums;
         margin: 0;
     }}
+    .hero-verdict-strip {{
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.45rem 0.65rem;
+        margin-top: 0.78rem;
+        padding: 0.50rem 0.78rem;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid var(--color-border-hero);
+        border-radius: var(--radius-element);
+        font-size: 0.78rem;
+        line-height: 1.48;
+        color: var(--color-on-dark-muted);
+    }}
+    .hero-verdict-badge {{
+        display: inline-flex;
+        align-items: center;
+        gap: 0.30rem;
+        padding: 0.14rem 0.56rem;
+        border-radius: var(--radius-full);
+        font-family: var(--font-family-heading);
+        font-size: 0.71rem;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+        color: var(--color-hero-start);
+        background: var(--verdict-accent, var(--color-hero-blue));
+        white-space: nowrap;
+        flex-shrink: 0;
+    }}
+    .hero-verdict-text {{
+        flex: 1 1 260px;
+        min-width: 0;
+        color: var(--color-on-dark);
+        word-break: keep-all;
+    }}
+    div.st-key-top_conclusion_box {{
+        margin: 0 0 0.75rem 0;
+    }}
+    div.st-key-top_conclusion_box div[data-testid="stExpander"] > details {{
+        border-left: 4px solid var(--data-open) !important;
+    }}
+    div.st-key-top_conclusion_box div[data-testid="stExpander"] > details > summary {{
+        font-family: var(--font-family-heading);
+        font-size: 0.84rem;
+        font-weight: 700;
+        color: var(--color-text-primary);
+        padding: 0.52rem 0.88rem;
+    }}
 
     /* ── 7-Tab Presentation Navigation Rail (`st.tabs`) ─────────────────────── */
     div[data-testid="stTabs"] [data-baseweb="tab-list"] {{
@@ -495,6 +545,10 @@ st.html(
         background: var(--color-bg-card);
         color: var(--color-text-primary);
         font-weight: 600;
+        word-break: keep-all;
+    }}
+    div[data-testid="stExpander"] > details > summary p {{
+        word-break: keep-all !important;
     }}
     div[data-testid="stTabs"] div[data-baseweb="select"] > div {{
         background-color: var(--color-bg-body);
@@ -633,6 +687,7 @@ st.html(
         color: var(--color-text-secondary);
         margin: 0 0 0.50rem 0;
         line-height: 1.48;
+        word-break: keep-all;
     }}
     .col-guide-table {{
         width: 100%;
@@ -655,6 +710,7 @@ st.html(
         border-bottom: 1px solid var(--color-border);
         color: var(--color-text-primary);
         vertical-align: top;
+        word-break: keep-all;
     }}
     .col-guide-table tr:last-child td {{
         border-bottom: none;
@@ -678,6 +734,254 @@ st.html(
         font-size: 0.71rem;
         color: var(--color-text-secondary);
         word-break: break-word;
+    }}
+    @media (max-width: 640px) {{
+        .col-guide-table-4col thead {{
+            display: none;
+        }}
+        .col-guide-table-4col,
+        .col-guide-table-4col tbody {{
+            display: block;
+            width: 100%;
+        }}
+        .col-guide-table-4col tr {{
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 0.24rem 0.50rem;
+            background: var(--color-bg-card);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-inner);
+            padding: 0.48rem 0.58rem;
+            margin-bottom: 0.40rem;
+        }}
+        .col-guide-table-4col tr:last-child {{
+            margin-bottom: 0;
+        }}
+        .col-guide-table-4col td {{
+            display: block;
+            padding: 0 !important;
+            border: none !important;
+        }}
+        .col-guide-table-4col td.col-guide-cnt {{
+            text-align: right;
+            font-size: 0.72rem;
+        }}
+        .col-guide-table-4col td.col-guide-cnt::after {{
+            content: "개 컬럼";
+            font-weight: 500;
+            margin-left: 1px;
+        }}
+        .col-guide-table-4col td.col-guide-criteria {{
+            flex: 1 0 100%;
+            font-size: 0.74rem;
+            padding-top: 0.28rem !important;
+            border-top: 1px solid var(--color-border) !important;
+            word-break: keep-all;
+        }}
+        .col-guide-table-4col td.col-guide-cols {{
+            flex: 1 0 100%;
+            font-size: 0.70rem;
+            line-height: 1.45;
+            word-break: break-word;
+        }}
+    }}
+    @media (max-width: 520px) {{
+        .col-guide-table:not(.col-guide-table-4col) thead {{
+            display: none;
+        }}
+        .col-guide-table:not(.col-guide-table-4col),
+        .col-guide-table:not(.col-guide-table-4col) tbody {{
+            display: block;
+            width: 100%;
+        }}
+        .col-guide-table:not(.col-guide-table-4col) tr {{
+            display: block;
+            padding: 0.46rem 0;
+            border-bottom: 1px solid var(--color-border);
+        }}
+        .col-guide-table:not(.col-guide-table-4col) tr:last-child {{
+            border-bottom: none;
+            padding-bottom: 0.12rem;
+        }}
+        .col-guide-table:not(.col-guide-table-4col) td {{
+            display: block;
+            padding: 0 !important;
+            border: none !important;
+        }}
+        .col-guide-table:not(.col-guide-table-4col) td:first-child {{
+            margin-bottom: 0.18rem;
+        }}
+        .col-guide-table:not(.col-guide-table-4col) td:last-child {{
+            font-size: 0.75rem;
+            line-height: 1.5;
+            word-break: keep-all;
+        }}
+    }}
+    .sunburst-detail-card {{
+        background: var(--color-bg-body);
+        border: 1px solid var(--color-border-emphasized);
+        border-radius: var(--radius-element);
+        padding: 0.68rem 0.82rem;
+        margin: 0.35rem 0 0.45rem 0;
+    }}
+    .sunburst-crumb-bar {{
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.35rem 0.65rem;
+        margin-bottom: 0.38rem;
+    }}
+    .sunburst-crumb {{
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.32rem;
+        font-family: var(--font-family-heading);
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: var(--color-text-primary);
+    }}
+    .sunburst-crumb-sep {{
+        color: var(--color-text-muted);
+        font-weight: 400;
+    }}
+    .sunburst-detail-sub {{
+        font-size: 0.76rem;
+        color: var(--color-text-secondary);
+        line-height: 1.48;
+        margin: 0 0 0.48rem 0;
+        word-break: keep-all;
+    }}
+    .sunburst-chip-grid {{
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.45rem;
+        margin-top: 0.38rem;
+    }}
+    @media (max-width: 640px) {{
+        .sunburst-chip-grid {{
+            grid-template-columns: 1fr;
+        }}
+    }}
+    .sunburst-chip {{
+        background: var(--color-bg-card);
+        border: 1px solid var(--color-border);
+        border-left: 4px solid var(--chip-accent, var(--data-open));
+        border-radius: var(--radius-inner);
+        padding: 0.44rem 0.62rem;
+        min-width: 0;
+    }}
+    .sunburst-chip-k {{
+        font-size: 0.71rem;
+        font-weight: 700;
+        color: var(--color-text-secondary);
+        margin-bottom: 0.12rem;
+    }}
+    .sunburst-chip-v {{
+        font-family: var(--font-family-code);
+        font-size: 0.86rem;
+        font-weight: 700;
+        color: var(--color-text-primary);
+        font-variant-numeric: tabular-nums;
+    }}
+    .sunburst-chip-sub {{
+        font-family: var(--font-family-code);
+        font-size: 0.69rem;
+        color: var(--color-text-muted);
+        margin-top: 0.08rem;
+    }}
+    .sunburst-detail-table-wrap {{
+        overflow-x: auto;
+    }}
+    .sunburst-group-table {{
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.75rem;
+        line-height: 1.45;
+    }}
+    .sunburst-group-table th {{
+        text-align: left;
+        font-family: var(--font-family-heading);
+        font-weight: 700;
+        font-size: 0.71rem;
+        color: var(--color-text-secondary);
+        border-bottom: 1px solid var(--color-border-emphasized);
+        padding: 0.34rem 0.44rem;
+        white-space: nowrap;
+    }}
+    .sunburst-group-table td {{
+        padding: 0.44rem 0.44rem;
+        border-bottom: 1px solid var(--color-border);
+        color: var(--color-text-primary);
+        vertical-align: top;
+    }}
+    .sunburst-group-table tr:last-child td {{
+        border-bottom: none;
+    }}
+    .sunburst-col-info {{
+        word-break: keep-all;
+        min-width: 0;
+    }}
+    .sunburst-col-desc {{
+        font-size: 0.74rem;
+        color: var(--color-text-primary);
+        margin-top: 0.08rem;
+    }}
+    .sunburst-col-meta {{
+        font-size: 0.69rem;
+        color: var(--color-text-muted);
+        margin-top: 0.06rem;
+    }}
+    .sunburst-num-cell {{
+        font-family: var(--font-family-code);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        font-size: 0.72rem;
+        line-height: 1.5;
+    }}
+    .sunburst-num-sub {{
+        color: var(--color-text-muted);
+        font-size: 0.69rem;
+    }}
+    @media (max-width: 520px) {{
+        .sunburst-group-table thead {{
+            display: none;
+        }}
+        .sunburst-group-table,
+        .sunburst-group-table tbody {{
+            display: block;
+            width: 100%;
+        }}
+        .sunburst-group-table tr {{
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.28rem 0.50rem;
+            background: var(--color-bg-card);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-inner);
+            padding: 0.48rem 0.56rem;
+            margin-bottom: 0.40rem;
+        }}
+        .sunburst-group-table tr:last-child {{
+            margin-bottom: 0;
+        }}
+        .sunburst-group-table td {{
+            display: block;
+            padding: 0 !important;
+            border: none !important;
+        }}
+        .sunburst-group-table td.sunburst-col-info {{
+            grid-column: 1 / -1;
+            padding-bottom: 0.30rem !important;
+            border-bottom: 1px solid var(--color-border) !important;
+        }}
+        .sunburst-num-cell {{
+            white-space: normal;
+            font-size: 0.70rem;
+        }}
     }}
 
     /* ── Asymmetric Plot Summary Side Card (Pure Data Metrics) ─────────────── */
@@ -858,6 +1162,10 @@ st.html(
         outline-offset: 2px;
     }}
     @media (max-width: 640px) {{
+        .block-container {{
+            padding-left: 0.45rem;
+            padding-right: 0.45rem;
+        }}
         .flagship-hero {{
             padding: 1.05rem 1.05rem;
         }}
@@ -868,12 +1176,15 @@ st.html(
         div[class*="st-key-card_"] {{
             padding: var(--spacing-3) var(--spacing-3) !important;
         }}
+        div.st-key-card_sec0_raw {{
+            padding: 0.72rem 0.25rem !important;
+        }}
         div.st-key-sunburst_wheel_chart,
         div.st-key-sunburst_wheel_chart > div,
         div.st-key-sunburst_wheel_chart div[data-testid="stPlotlyChart"] {{
-            height: clamp(324px, calc(100vw - 44px), 420px) !important;
+            height: clamp(344px, calc(100vw - 14px), 420px) !important;
             min-height: 0 !important;
-            max-height: clamp(324px, calc(100vw - 44px), 420px) !important;
+            max-height: clamp(344px, calc(100vw - 14px), 420px) !important;
         }}
     }}
 
@@ -962,6 +1273,9 @@ def _render_hero_banner(
     open_n: int,
     closed_n: int,
     kpi_items: list[dict[str, str]],
+    verdict_badge: str = "",
+    verdict_text: str = "",
+    verdict_accent: str = T.COLOR_HERO_BLUE,
 ) -> None:
     yr_esc = html.escape(yr_span_txt, quote=True)
     b_esc = html.escape(bench_choice, quote=True)
@@ -974,6 +1288,17 @@ def _render_hero_banner(
             f"<div class='hero-kpi-tile' style='--tile-accent:{acc};'>"
             f"<div class='hero-kpi-label'>{lbl}</div>"
             f"<div class='hero-kpi-value'>{val}</div>"
+            f"</div>"
+        )
+    verdict_html = ""
+    if verdict_badge and verdict_text:
+        vb_esc = html.escape(verdict_badge, quote=True)
+        vt_esc = html.escape(verdict_text, quote=True)
+        va_esc = html.escape(verdict_accent, quote=True)
+        verdict_html = (
+            f"<div class='hero-verdict-strip'>"
+            f"<span class='hero-verdict-badge' style='--verdict-accent:{va_esc};'>{vb_esc}</span>"
+            f"<span class='hero-verdict-text'>{vt_esc}</span>"
             f"</div>"
         )
     st.markdown(
@@ -991,9 +1316,258 @@ def _render_hero_banner(
         f"<h1 class='hero-title'>스케일링 법칙은 실제 AI 모델에서도 성립했는가? "
         f"<span style='white-space:nowrap;'>({yr_esc})</span></h1>"
         f"<div class='hero-kpi-grid'>{''.join(tiles)}</div>"
+        f"{verdict_html}"
         f"</section>",
         unsafe_allow_html=True,
     )
+
+
+def _build_core_conclusions(
+    view: pd.DataFrame,
+    bench_choice: str,
+    random_line: float,
+    reg_dir_flop: dict[str, Any],
+    reg_multi_2: dict[str, Any],
+    reg_multi_3: dict[str, Any],
+    show_reg: bool,
+) -> dict[str, Any]:
+    """Compute unified data-grounded research conclusions & limitations for Hero, top drawer, and Tab 06."""
+    open_sub = view[view["_access"] == "Open"]
+    closed_sub = view[view["_access"] == "Closed"]
+    o_ap_txt = (
+        f"{100.0 * open_sub['Active Parameters'].notna().mean():.1f}%"
+        if len(open_sub) > 0
+        else "-"
+    )
+    c_ap_txt = (
+        f"{100.0 * closed_sub['Active Parameters'].notna().mean():.1f}%"
+        if len(closed_sub) > 0
+        else "-"
+    )
+    flop_line = reg_dir_flop.get("line") or {}
+    reset_p_txt = format_p(flop_line.get("reset_p"))
+    bp_p = flop_line.get("bp_p")
+    if bp_p is None or not math.isfinite(bp_p):
+        bp_summary = "검정 불가"
+    elif bp_p < 0.05:
+        bp_summary = f"이분산 근거 있음 ({format_p(bp_p)})"
+    else:
+        bp_summary = f"이분산 근거 부족 ({format_p(bp_p)})"
+
+    if reg_dir_flop.get("ok"):
+        hc3_z_txt = (
+            f"{reg_dir_flop['t_hc3']:.2f}"
+            if pd.notna(reg_dir_flop.get("t_hc3"))
+            else "-"
+        )
+        hc3_p_txt = format_p(reg_dir_flop.get("p_hc3"))
+        flop_summary = (
+            f"Training compute (FLOP) → {bench_choice}: "
+            f"R²={reg_dir_flop['r2']:.3f}, 10배당 {reg_dir_flop['b1']:+.3f} "
+            f"(n={reg_dir_flop['n']}, HC3 z={hc3_z_txt}, {hc3_p_txt})"
+        )
+    else:
+        flop_summary = f"Training compute (FLOP) → {bench_choice}: 현재 필터 표본 부족"
+
+    if reg_multi_2.get("ok"):
+        ma_vif_val = max(reg_multi_2["vifs"].values()) if reg_multi_2.get("vifs") else float("nan")
+        ma_summary = (
+            f"Model A (2변수, n={reg_multi_2['n']}): "
+            f"Adj. R²={reg_multi_2['adj_r2']:.3f}, Max VIF={_fmt_vif(ma_vif_val)}"
+        )
+    else:
+        ma_summary = "Model A (2변수): 현재 필터 표본 부족"
+
+    mb_ok = bool(reg_multi_3.get("ok"))
+    mb_vif_val = (
+        max(reg_multi_3["vifs"].values())
+        if (mb_ok and reg_multi_3.get("vifs"))
+        else float("nan")
+    )
+    if mb_ok and math.isfinite(mb_vif_val):
+        mb_vif_txt = _fmt_vif(mb_vif_val)
+        if mb_vif_val >= 5.0:
+            mb_hero_clause = f"다중공선성(Model B Max VIF={mb_vif_txt})"
+            mb_table_desc = (
+                f"C ≈ 6ND 구조 때문에 Model B(3변수)에 FLOP을 동시 투입하면 Max VIF={mb_vif_txt}까지 "
+                "상승해 개별 계수가 불안정해지므로, 2변수 Model A와 단일 FLOP 모형을 분리해 해석합니다."
+            )
+        else:
+            mb_hero_clause = f"Model B Max VIF={mb_vif_txt}"
+            mb_table_desc = (
+                f"현재 필터 구간에서는 Model B(3변수) Max VIF={mb_vif_txt}이지만, 이론적으로 C ≈ 6ND "
+                "구조의 공선성 위험이 있으므로 2변수 Model A와 단일 FLOP 모형을 함께 비교해 해석합니다."
+            )
+    else:
+        mb_reason = str(reg_multi_3.get("reason", "표본 부족"))
+        mb_hero_clause = f"Model B 3변수 추정 불가({mb_reason})"
+        mb_table_desc = (
+            f"현재 필터 조건에서는 3변수 교집합 표본이 부족해({mb_reason}) Model B VIF를 산출할 수 없습니다. "
+            "이론적으로 C ≈ 6ND 구조의 공선성 위험이 있으므로 2변수 Model A와 단일 FLOP 모형을 분리해 해석합니다."
+        )
+
+    if len(open_sub) > 0 and len(closed_sub) > 0:
+        bias_hero_clause = f"Closed 결측 편향(Active Params {o_ap_txt} vs {c_ap_txt})"
+        bias_table_desc = (
+            f"최신 Closed 모델의 규모 정보 비공개로 결측이 집중됩니다 "
+            f"(Active Parameters 공개율 Open {o_ap_txt} vs Closed {c_ap_txt}, 결측 임의 대체 없음)."
+        )
+    elif len(open_sub) > 0:
+        bias_hero_clause = f"Open 전용 필터(Active Params {o_ap_txt} · Closed 제외)"
+        bias_table_desc = (
+            f"현재 Open 모델만 선택되었습니다 "
+            f"(Active Parameters 공개율 Open {o_ap_txt}, Closed 제외 · 결측 임의 대체 없음)."
+        )
+    else:
+        bias_hero_clause = f"Closed 전용 필터(Active Params {c_ap_txt} · 결측 집중)"
+        bias_table_desc = (
+            f"현재 Closed 모델만 선택되었습니다 "
+            f"(Active Parameters 공개율 Closed {c_ap_txt}, 결측 임의 대체 없음)."
+        )
+
+    if not show_reg:
+        verdict_badge = "결론 안내"
+        verdict_accent = T.COLOR_HERO_BLUE
+        verdict_text = (
+            "차트 회귀선 표시가 꺼져 있습니다. 아래 '핵심 결론 및 해석의 한계' 표나 06 · 회귀 진단 탭에서 "
+            "전체 실증 수치와 한계를 바로 확인하거나, 사이드바에서 회귀선을 켤 수 있습니다."
+        )
+    elif reg_dir_flop.get("ok"):
+        p_act = float(reg_dir_flop["p"])
+        b1_act = float(reg_dir_flop["b1"])
+        p_std = float(reg_dir_flop.get("p_std", p_act))
+        p_hc3 = float(reg_dir_flop.get("p_hc3", p_act))
+        use_hc3_act = bool(reg_dir_flop.get("use_hc3"))
+        ols_sig = math.isfinite(p_std) and p_std < 0.05
+        hc3_sig = math.isfinite(p_hc3) and p_hc3 < 0.05
+        act_sig = math.isfinite(p_act) and p_act < 0.05
+        if act_sig and b1_act > 0:
+            if ols_sig and hc3_sig:
+                verdict_badge = "핵심 결론 · 부분 성립"
+                verdict_accent = T.COLOR_HERO_GREEN
+                verdict_text = (
+                    f"연산량(FLOP) 10배당 {bench_choice} {b1_act:+.3f} (R²={reg_dir_flop['r2']:.3f}, "
+                    f"n={reg_dir_flop['n']}, HC3 {format_p(p_hc3)})로 유의한 양(+)의 경향이 관측됩니다. "
+                    f"단, {bias_hero_clause}·{mb_hero_clause}·관측 자료 한계로 인과·외삽 해석은 제한됩니다."
+                )
+            else:
+                verdict_badge = "핵심 결론 · 조건부 성립"
+                verdict_accent = T.COLOR_HERO_ORANGE
+                alt_note = (
+                    f"단, OLS {format_p(p_std)}로 이분산 보정 전후 판정이 달라 해석에 주의가 필요합니다"
+                    if use_hc3_act
+                    else f"단, HC3 보정 시 {format_p(p_hc3)}로 유의성이 약화되어 해석에 주의가 필요합니다"
+                )
+                act_label = "HC3" if use_hc3_act else "OLS"
+                verdict_text = (
+                    f"연산량(FLOP) 10배당 {bench_choice} {b1_act:+.3f} (R²={reg_dir_flop['r2']:.3f}, "
+                    f"n={reg_dir_flop['n']}, {act_label} {format_p(p_act)})입니다. "
+                    f"{alt_note} ({bias_hero_clause})."
+                )
+        elif act_sig and b1_act < 0:
+            verdict_badge = "핵심 결론 · 음(-)의 경향"
+            verdict_accent = T.COLOR_HERO_ORANGE
+            act_label = "HC3" if use_hc3_act else "OLS"
+            verdict_text = (
+                f"현재 필터 조건에서는 FLOP 10배당 {bench_choice} {b1_act:+.3f} "
+                f"(R²={reg_dir_flop['r2']:.3f}, {act_label} {format_p(p_act)}, n={reg_dir_flop['n']})로 "
+                f"양(+)의 스케일링 경향이 아닌 음(-)의 기울기가 관측됩니다 ({bias_hero_clause})."
+            )
+        else:
+            verdict_badge = "핵심 결론 · 경향 미확인"
+            verdict_accent = T.COLOR_HERO_ORANGE
+            act_label = "HC3" if use_hc3_act else "OLS"
+            div_note = ""
+            if (not use_hc3_act) and hc3_sig and b1_act > 0:
+                div_note = f" (단, HC3 보정 시 {format_p(p_hc3)})"
+            elif use_hc3_act and ols_sig and b1_act > 0:
+                div_note = f" (OLS 보정 전 {format_p(p_std)})"
+            verdict_text = (
+                f"현재 필터 조건에서 FLOP → {bench_choice}는 5% 기준 통계적으로 유의한 양(+)의 선형 경향이 확인되지 않습니다 "
+                f"(R²={reg_dir_flop['r2']:.3f}, {act_label} {format_p(p_act)}, n={reg_dir_flop['n']}){div_note}."
+            )
+    else:
+        verdict_badge = "핵심 결론 · 표본 부족"
+        verdict_accent = T.COLOR_HERO_ORANGE
+        flop_reason = str(reg_dir_flop.get("reason", "n < 4"))
+        verdict_text = (
+            f"현재 필터 조건에서 Training compute (FLOP) ↔ {bench_choice} 회귀를 적합할 수 없습니다"
+            f"({flop_reason}). 사이드바 기간·접근성 필터를 넓혀 주세요."
+        )
+
+    rows = [
+        (
+            "실증 결론",
+            T.DATA_OPEN,
+            f"{flop_summary} · {ma_summary}",
+        ),
+        (
+            "관측 자료 한계",
+            T.DATA_REG_LINE,
+            "Kaplan(2020)의 통제 실험(cross-entropy loss)과 달리 기업·아키텍처·사후학습이 혼재된 관측 자료의 "
+            "다운스트림 정답률(0~1) 실증이며, 회귀선은 관측 범위 내부만 표시합니다(미래 외삽 금지).",
+        ),
+        (
+            "비공개 결측 편향",
+            T.DATA_CLOSED,
+            bias_table_desc,
+        ),
+        (
+            "다중공선성",
+            "#B84D00",
+            mb_table_desc,
+        ),
+        (
+            "벤치마크 점수",
+            "#475569",
+            f"{bench_choice} 정답률의 범위는 0~1이며, {random_line:.2f}는 무작위 응답 기준선입니다.",
+        ),
+        (
+            "FLOP 회귀 진단",
+            "#475569",
+            f"유의수준 5% 기준 · 선형성(RESET): {reset_p_txt} · 등분산(Breusch–Pagan): {bp_summary}.",
+        ),
+    ]
+    return {
+        "verdict_badge": verdict_badge,
+        "verdict_accent": verdict_accent,
+        "verdict_text": verdict_text,
+        "rows": rows,
+    }
+
+
+def _render_conclusion_table(
+    rows: list[tuple[str, str, str]],
+    header_desc: str = "데이터 근거 및 해석 주의사항",
+) -> None:
+    rows_html = "".join(
+        f"<tr>"
+        f"<td><span class='col-guide-role'>"
+        f"<span class='sunburst-swatch' style='background:{clr};'></span>"
+        f"{html.escape(tag)}</span></td>"
+        f"<td>{html.escape(desc)}</td>"
+        f"</tr>"
+        for tag, clr, desc in rows
+    )
+    st.markdown(
+        "<table class='col-guide-table'>"
+        f"<thead><tr><th>구분</th><th>{html.escape(header_desc)}</th></tr></thead>"
+        f"<tbody>{rows_html}</tbody>"
+        "</table>",
+        unsafe_allow_html=True,
+    )
+
+
+SB_COL_ALL_LABEL = "전체 보기"
+
+
+def _reset_sunburst_col_focus() -> None:
+    st.session_state["sec0_sb_col"] = SB_COL_ALL_LABEL
+
+
+def _set_sunburst_focus(grp_label: str, col_label: str = SB_COL_ALL_LABEL) -> None:
+    st.session_state["sec0_sb_group"] = grp_label
+    st.session_state["sec0_sb_col"] = col_label
 
 
 def _render_summary_card(
@@ -1577,13 +2151,41 @@ def main() -> None:
         },
     ]
 
+    core_conclusions = _build_core_conclusions(
+        view=view,
+        bench_choice=bench_choice,
+        random_line=random_line,
+        reg_dir_flop=reg_dir_flop,
+        reg_multi_2=reg_multi_2,
+        reg_multi_3=reg_multi_3,
+        show_reg=show_reg,
+    )
+
     _render_hero_banner(
         yr_span_txt=yr_span_txt,
         bench_choice=bench_choice,
         open_n=open_n,
         closed_n=closed_n,
         kpi_items=kpi_items,
+        verdict_badge=core_conclusions["verdict_badge"],
+        verdict_text=core_conclusions["verdict_text"],
+        verdict_accent=core_conclusions["verdict_accent"],
     )
+
+    top_conclusion_rows = list(core_conclusions["rows"]) + [
+        (
+            "상세 근거 위치",
+            "#0F766E",
+            "04 · 스케일링 법칙(규모 축별 단일 OLS) · 05 · 다중 회귀(Model A/B · VIF) · "
+            "06 · 회귀 진단(LINE · HC3 · 결론 원문) · 07 · 자유 탐색(임의 X/Y 조합별 자동 결론).",
+        )
+    ]
+    with st.container(key="top_conclusion_box"):
+        with st.expander(
+            "핵심 결론 및 해석의 한계 전체 보기 · 근거 탭 안내 (어느 탭에서나 확인 가능)",
+            expanded=False,
+        ):
+            _render_conclusion_table(top_conclusion_rows)
 
     scale_label_to_key = {
         SCALE_META[k]["raw_col"]: k
@@ -1608,7 +2210,7 @@ def main() -> None:
     with tab_raw:
         raw_note = (
             "※ 24개 원자료 컬럼을 5개 역할로 분류하고 바깥 링 색 농도로 유효 관측률(0~100%)을 표시했습니다. "
-            "조각을 클릭하면 확대되며 중앙 원을 클릭하면 상위 단계로 복귀합니다."
+            "아래 '휠 영역 확대'·'세부 컬럼 확대'로 선택하거나 휠 조각을 직접 클릭하면 상세 설명과 Open / Closed / 결측 비중을 확인할 수 있습니다."
         )
         st.markdown(
             f"<div class='y-axis-note'>{html.escape(raw_note, quote=True)}</div>",
@@ -1680,22 +2282,271 @@ def main() -> None:
                         f"</div>"
                         f"</div>"
                         f"<div class='sunburst-legend-row'>"
-                        f"<span class='sunburst-legend-tag'>클릭 확대</span>"
+                        f"<span class='sunburst-legend-tag'>확대 · 하위 링</span>"
                         f"<div class='sunburst-legend-items'>{drill_items_html}"
-                        f"<span class='sunburst-hint'>· 중앙 원 클릭 시 상위 복귀</span>"
+                        f"<span class='sunburst-hint'>· 조각 클릭 시 확대·하단 상세표 연동 (중앙 원 클릭: 상위 복귀)</span>"
                         f"</div>"
                         f"</div>"
                         f"</div>",
                         unsafe_allow_html=True,
                     )
-                    fig_raw = build_dataset_column_sunburst(view, raw_cols)
+
+                    # Step-by-step zoom controls with full 2-way Sunburst click sync
+                    group_col_counts = {
+                        g["key"]: sum(
+                            1
+                            for c in raw_cols
+                            if RAW_COLUMN_META.get(c, {}).get("group", "notes") == g["key"]
+                        )
+                        for g in RAW_COLUMN_GROUPS
+                    }
+                    sb_group_all_lbl = f"전체 {len(raw_cols)}컬럼"
+                    sb_group_label_to_key: dict[str, str] = {sb_group_all_lbl: "root"}
+                    sb_group_key_to_label: dict[str, str] = {"root": sb_group_all_lbl}
+                    for g in RAW_COLUMN_GROUPS:
+                        glbl = f"{g['label']} ({group_col_counts.get(g['key'], 0)})"
+                        sb_group_label_to_key[glbl] = g["key"]
+                        sb_group_key_to_label[g["key"]] = glbl
+                    group_opt_labels = list(sb_group_label_to_key.keys())
+
+                    all_col_name_to_label: dict[str, str] = {}
+                    all_col_label_to_name: dict[str, str] = {}
+                    for ck in raw_cols:
+                        meta_c = RAW_COLUMN_META.get(ck, {})
+                        ko_c = meta_c.get("ko_short", meta_c.get("desc", ck))
+                        col_lbl = f"{ck} · {ko_c}"
+                        all_col_name_to_label[ck] = col_lbl
+                        all_col_label_to_name[col_lbl] = ck
+
+                    def _sync_sunburst_group_from_col() -> None:
+                        chosen_lbl = st.session_state.get("sec0_sb_col", SB_COL_ALL_LABEL)
+                        if chosen_lbl == SB_COL_ALL_LABEL:
+                            return
+                        cname = all_col_label_to_name.get(chosen_lbl)
+                        if not cname:
+                            return
+                        gk = RAW_COLUMN_META.get(cname, {}).get("group", "notes")
+                        st.session_state["sec0_sb_group"] = sb_group_key_to_label.get(gk, sb_group_all_lbl)
+
+                    if st.session_state.get("sec0_sb_group") not in sb_group_label_to_key:
+                        st.session_state["sec0_sb_group"] = sb_group_all_lbl
+
+                    sb_ctrl_grp, sb_ctrl_col = st.columns([1.05, 1.35], gap="small")
+                    with sb_ctrl_grp:
+                        sb_group_lbl = st.selectbox(
+                            "휠 영역 확대 (역할 그룹)",
+                            options=group_opt_labels,
+                            key="sec0_sb_group",
+                            on_change=_reset_sunburst_col_focus,
+                        )
+                    sb_group_sel = sb_group_label_to_key[sb_group_lbl]
+
+                    if sb_group_sel == "root":
+                        scope_cols = list(raw_cols)
+                    else:
+                        scope_cols = [
+                            c
+                            for c in raw_cols
+                            if RAW_COLUMN_META.get(c, {}).get("group", "notes") == sb_group_sel
+                        ]
+                    scope_cols_sorted = sorted(
+                        scope_cols,
+                        key=lambda c: (
+                            -int((view[c].notna() & view[c].astype(str).str.strip().ne("")).sum())
+                            if c in view.columns
+                            else 0,
+                            c,
+                        ),
+                    )
+                    sb_col_label_to_name: dict[str, str] = {SB_COL_ALL_LABEL: "__all__"}
+                    for ck in scope_cols_sorted:
+                        sb_col_label_to_name[all_col_name_to_label[ck]] = ck
+                    col_opt_labels = list(sb_col_label_to_name.keys())
+                    if st.session_state.get("sec0_sb_col") not in sb_col_label_to_name:
+                        st.session_state["sec0_sb_col"] = SB_COL_ALL_LABEL
+
+                    with sb_ctrl_col:
+                        sb_col_lbl = st.selectbox(
+                            "세부 컬럼 확대 (상세 의미·비중)",
+                            options=col_opt_labels,
+                            key="sec0_sb_col",
+                            on_change=_sync_sunburst_group_from_col,
+                        )
+                    sb_col_sel = sb_col_label_to_name[sb_col_lbl]
+
+                    if sb_col_sel != "__all__":
+                        sb_focus_id = f"col::{sb_col_sel}"
+                    elif sb_group_sel != "root":
+                        sb_focus_id = f"grp::{sb_group_sel}"
+                    else:
+                        sb_focus_id = "root"
+                    st.session_state["sec0_sb_focus"] = sb_focus_id
+
+                    sb_parent_map = resolve_sunburst_parent_map(raw_cols)
+
+                    def _on_sunburst_select() -> None:
+                        ev = st.session_state.get("sunburst_wheel_chart")
+                        sel = ev.get("selection") if isinstance(ev, dict) else getattr(ev, "selection", None)
+                        pts = sel.get("points", []) if isinstance(sel, dict) else getattr(sel, "points", [])
+                        if not pts:
+                            return
+                        pt0 = pts[0]
+                        pt_id = pt0.get("id", "") if isinstance(pt0, dict) else getattr(pt0, "id", "")
+                        if not pt_id or pt_id not in sb_parent_map:
+                            return
+                        cur_focus = st.session_state.get("sec0_sb_focus", "root")
+                        if pt_id == cur_focus:
+                            nxt = sb_parent_map.get(cur_focus) or "root"
+                        elif pt_id.startswith("leaf::"):
+                            nxt = sb_parent_map.get(pt_id, "root")
+                        else:
+                            nxt = pt_id
+                        st.session_state["sec0_sb_focus"] = nxt
+                        if nxt == "root":
+                            st.session_state["sec0_sb_group"] = sb_group_all_lbl
+                            st.session_state["sec0_sb_col"] = SB_COL_ALL_LABEL
+                        elif nxt.startswith("grp::"):
+                            gk = nxt[len("grp::") :]
+                            st.session_state["sec0_sb_group"] = sb_group_key_to_label.get(gk, sb_group_all_lbl)
+                            st.session_state["sec0_sb_col"] = SB_COL_ALL_LABEL
+                        elif nxt.startswith("col::"):
+                            cname = nxt[len("col::") :]
+                            parent_g = sb_parent_map.get(nxt, "")
+                            gk = parent_g[len("grp::") :] if parent_g.startswith("grp::") else "root"
+                            st.session_state["sec0_sb_group"] = sb_group_key_to_label.get(gk, sb_group_all_lbl)
+                            st.session_state["sec0_sb_col"] = all_col_name_to_label.get(cname, SB_COL_ALL_LABEL)
+
+                    fig_raw = build_dataset_column_sunburst(view, raw_cols, focus_id=sb_focus_id)
                     st.plotly_chart(
                         fig_raw,
                         width="stretch",
                         theme=None,
                         config=PLOTLY_CONFIG,
+                        on_select=_on_sunburst_select,
+                        selection_mode=("points",),
                         key="sunburst_wheel_chart",
                     )
+
+                    # Synchronized readable detail card when zoomed into a Role Group or Column
+                    sb_detail = get_sunburst_focus_details(view, raw_cols, sb_focus_id)
+                    if sb_detail["kind"] == "group":
+                        g_det = sb_detail["group"]
+                        g_rows = sb_detail["rows"]
+                        crumb_html = (
+                            f"<span class='sunburst-swatch' style='background:{g_det['color']};'></span>"
+                            f"<span>원자료 전체</span><span class='sunburst-crumb-sep'>›</span>"
+                            f"<span>{html.escape(g_det['label'])} ({len(g_rows)}개 · 평균 유효 {sb_detail['avg_cov']:.1f}%)</span>"
+                        )
+                        detail_tr = []
+                        for r in g_rows:
+                            o_rate_s = (
+                                f"O {r['open_rate']:.1f}% ({r['n_open_v']}/{r['n_open_all']})"
+                                if r["open_rate"] is not None
+                                else "O -"
+                            )
+                            c_rate_s = (
+                                f"C {r['closed_rate']:.1f}% ({r['n_closed_v']}/{r['n_closed_all']})"
+                                if r["closed_rate"] is not None
+                                else "C -"
+                            )
+                            detail_tr.append(
+                                f"<tr>"
+                                f"<td class='sunburst-col-info'>"
+                                f"<strong>{html.escape(r['col'])}</strong>"
+                                f"<div class='sunburst-col-desc'>{html.escape(r['desc'])}</div>"
+                                f"<div class='sunburst-col-meta'>{html.escape(r['dtype'])} · {html.escape(r['usage'])}</div>"
+                                f"</td>"
+                                f"<td class='sunburst-num-cell'>"
+                                f"<div><strong>{r['pct_valid']:.1f}%</strong> ({r['n_valid']}/{r['total_n']})</div>"
+                                f"<div class='sunburst-num-sub'>결측 {r['n_missing']}종 ({r['pct_missing']:.0f}%)</div>"
+                                f"</td>"
+                                f"<td class='sunburst-num-cell'>"
+                                f"<div style='color:{T.DATA_OPEN};'>{html.escape(o_rate_s)}</div>"
+                                f"<div style='color:{T.DATA_CLOSED_DARK};'>{html.escape(c_rate_s)}</div>"
+                                f"</td>"
+                                f"</tr>"
+                            )
+                        st.markdown(
+                            f"<div class='sunburst-detail-card'>"
+                            f"<div class='sunburst-crumb-bar'><div class='sunburst-crumb'>{crumb_html}</div></div>"
+                            f"<div class='sunburst-detail-sub'><strong>분류 기준:</strong> {html.escape(g_det['criteria'])}</div>"
+                            f"<div class='sunburst-detail-table-wrap'>"
+                            f"<table class='sunburst-group-table'>"
+                            f"<thead><tr><th>컬럼명 · 의미</th><th>전체 유효 · 결측</th><th>Open / Closed 공개율</th></tr></thead>"
+                            f"<tbody>{''.join(detail_tr)}</tbody>"
+                            f"</table></div></div>",
+                            unsafe_allow_html=True,
+                        )
+                        st.button(
+                            "← 전체 24컬럼 휠로 복귀",
+                            key="sec0_sb_reset_grp",
+                            on_click=_set_sunburst_focus,
+                            args=(sb_group_all_lbl, SB_COL_ALL_LABEL),
+                        )
+                    elif sb_detail["kind"] == "col":
+                        cs = sb_detail["col_stat"]
+                        o_rate_txt = (
+                            f"Open 내 공개율 {cs['open_rate']:.1f}% ({cs['n_open_v']}/{cs['n_open_all']})"
+                            if cs["open_rate"] is not None
+                            else "Open 필터 없음"
+                        )
+                        c_rate_txt = (
+                            f"Closed 내 공개율 {cs['closed_rate']:.1f}% ({cs['n_closed_v']}/{cs['n_closed_all']})"
+                            if cs["closed_rate"] is not None
+                            else "Closed 필터 없음"
+                        )
+                        crumb_html = (
+                            f"<span class='sunburst-swatch' style='background:{cs['group_color']};'></span>"
+                            f"<span>원자료 전체</span><span class='sunburst-crumb-sep'>›</span>"
+                            f"<span>{html.escape(cs['group_label'])}</span><span class='sunburst-crumb-sep'>›</span>"
+                            f"<span>{html.escape(cs['col'])}</span>"
+                        )
+                        st.markdown(
+                            f"<div class='sunburst-detail-card'>"
+                            f"<div class='sunburst-crumb-bar'><div class='sunburst-crumb'>{crumb_html}</div></div>"
+                            f"<div class='sunburst-detail-sub'>"
+                            f"<strong>설명:</strong> {html.escape(cs['desc'])} · "
+                            f"<strong>자료형:</strong> {html.escape(cs['dtype'])} · "
+                            f"<strong>분석 역할:</strong> {html.escape(cs['usage'])} · "
+                            f"<strong>전체 유효:</strong> {cs['n_valid']}/{cs['total_n']}종 ({cs['pct_valid']:.1f}%)"
+                            f"</div>"
+                            f"<div class='sunburst-chip-grid'>"
+                            f"<div class='sunburst-chip' style='--chip-accent:{T.DATA_OPEN};'>"
+                            f"<div class='sunburst-chip-k'>Open 유효</div>"
+                            f"<div class='sunburst-chip-v'>{cs['n_open_v']}종 ({cs['pct_open_total']:.1f}%)</div>"
+                            f"<div class='sunburst-chip-sub'>{html.escape(o_rate_txt)}</div>"
+                            f"</div>"
+                            f"<div class='sunburst-chip' style='--chip-accent:{T.DATA_CLOSED};'>"
+                            f"<div class='sunburst-chip-k'>Closed 유효</div>"
+                            f"<div class='sunburst-chip-v'>{cs['n_closed_v']}종 ({cs['pct_closed_total']:.1f}%)</div>"
+                            f"<div class='sunburst-chip-sub'>{html.escape(c_rate_txt)}</div>"
+                            f"</div>"
+                            f"<div class='sunburst-chip' style='--chip-accent:{T.DATA_GRAY_4};'>"
+                            f"<div class='sunburst-chip-k'>결측 (NaN)</div>"
+                            f"<div class='sunburst-chip-v'>{cs['n_missing']}종 ({cs['pct_missing']:.1f}%)</div>"
+                            f"<div class='sunburst-chip-sub'>결측 임의 대체 없음</div>"
+                            f"</div>"
+                            f"</div></div>",
+                            unsafe_allow_html=True,
+                        )
+                        parent_grp_lbl = sb_group_key_to_label.get(cs["group_key"], sb_group_all_lbl)
+                        btn_back_grp, btn_back_root = st.columns([1, 1], gap="small")
+                        with btn_back_grp:
+                            st.button(
+                                f"← {cs['group_label']} 그룹으로",
+                                key="sec0_sb_back_grp",
+                                width="stretch",
+                                on_click=_set_sunburst_focus,
+                                args=(parent_grp_lbl, SB_COL_ALL_LABEL),
+                            )
+                        with btn_back_root:
+                            st.button(
+                                "← 전체 24컬럼 휠로 복귀",
+                                key="sec0_sb_reset_col",
+                                width="stretch",
+                                on_click=_set_sunburst_focus,
+                                args=(sb_group_all_lbl, SB_COL_ALL_LABEL),
+                            )
                 elif raw_view_choice == raw_view_opts[1]:
                     fig_raw = build_dataset_coverage_bar(view, raw_cols)
                     st.plotly_chart(fig_raw, width="stretch", theme=None, config=PLOTLY_CONFIG)
@@ -1740,7 +2591,7 @@ def main() -> None:
                                 f"<span class='sunburst-swatch' style='background:{g['color']};'></span>"
                                 f"{html.escape(g['label'])}</span></td>"
                                 f"<td class='col-guide-cnt'>{len(gcols_sorted)}</td>"
-                                f"<td>{html.escape(g['criteria'])}</td>"
+                                f"<td class='col-guide-criteria'>{html.escape(g['criteria'])}</td>"
                                 f"<td class='col-guide-cols'>{html.escape(', '.join(col_tags))}</td>"
                                 f"</tr>"
                             )
@@ -1749,10 +2600,11 @@ def main() -> None:
                             "원본 24개 컬럼을 <strong>① 회귀분석에서의 통계적 역할</strong>(메타 · 규모 X · 벤치마크 Y · 텍스트 주석)으로 분류하고, "
                             "벤치마크 8종은 <strong>② 전체 모델 기준 유효 관측률 50%</strong>로 채택(MMLU·BBH)과 미채택(GPQA·Elo·SEAL·HELM)으로 구분했습니다."
                             "</div>"
-                            "<table class='col-guide-table'>"
+                            "<div class='sunburst-detail-table-wrap'>"
+                            "<table class='col-guide-table col-guide-table-4col'>"
                             "<thead><tr><th>컬럼 유형</th><th>개수</th><th>분류 기준</th><th>포함 컬럼 (현재 유효율)</th></tr></thead>"
                             f"<tbody>{''.join(guide_rows_html)}</tbody>"
-                            "</table>",
+                            "</table></div>",
                             unsafe_allow_html=True,
                         )
 
@@ -1836,7 +2688,7 @@ def main() -> None:
                             ("전체 컬럼 수", f"{len(raw_cols)}개 (5개 역할)"),
                             ("규모 변수 (X)", f"4개 ({min_s:.0f}~{max_s:.0f}%)"),
                             ("MMLU / BBH 유효", f"{mmlu_pct0:.0f}% / {bbh_pct0:.0f}%"),
-                            ("미채택 벤치마크", f"{len(unused_benchmarks)}개 중 {below_half_n}개가 50% 미만"),
+                            ("미채택 벤치마크", f"{below_half_n}/{len(unused_benchmarks)}개 (50% 미만)"),
                             ("다중회귀 교집합", f"MMLU {n_m_multi} · BBH {n_b_multi}"),
                         ],
                     )
@@ -2475,110 +3327,7 @@ def main() -> None:
 
         with st.container(border=True, key="card_sec5_limits"):
             st.markdown("<div class='panel-title'>핵심 결론 및 해석의 한계</div>", unsafe_allow_html=True)
-
-            open_sub = view[view["_access"] == "Open"]
-            closed_sub = view[view["_access"] == "Closed"]
-            o_ap_txt = (
-                f"{100.0 * open_sub['Active Parameters'].notna().mean():.1f}%"
-                if len(open_sub) > 0
-                else "-"
-            )
-            c_ap_txt = (
-                f"{100.0 * closed_sub['Active Parameters'].notna().mean():.1f}%"
-                if len(closed_sub) > 0
-                else "-"
-            )
-            flop_line = reg_dir_flop.get("line") or {}
-            reset_p_txt = format_p(flop_line.get("reset_p"))
-            bp_p = flop_line.get("bp_p")
-            if bp_p is None or not math.isfinite(bp_p):
-                bp_summary = "검정 불가"
-            elif bp_p < 0.05:
-                bp_summary = f"이분산 근거 있음 ({format_p(bp_p)})"
-            else:
-                bp_summary = f"이분산 근거 부족 ({format_p(bp_p)})"
-
-            if reg_dir_flop.get("ok"):
-                hc3_z_txt = (
-                    f"{reg_dir_flop['t_hc3']:.2f}"
-                    if pd.notna(reg_dir_flop.get("t_hc3"))
-                    else "-"
-                )
-                hc3_p_txt = format_p(reg_dir_flop.get("p_hc3"))
-                flop_summary = (
-                    f"Training compute (FLOP) → {bench_choice}: "
-                    f"R²={reg_dir_flop['r2']:.3f}, 10배당 {reg_dir_flop['b1']:+.3f} "
-                    f"(n={reg_dir_flop['n']}, HC3 z={hc3_z_txt}, {hc3_p_txt})"
-                )
-            else:
-                flop_summary = f"Training compute (FLOP) → {bench_choice}: 현재 필터 표본 부족"
-
-            if reg_multi_2.get("ok"):
-                ma_vif_val = max(reg_multi_2["vifs"].values()) if reg_multi_2.get("vifs") else float("nan")
-                ma_summary = (
-                    f"Model A (2변수, n={reg_multi_2['n']}): "
-                    f"Adj. R²={reg_multi_2['adj_r2']:.3f}, Max VIF={_fmt_vif(ma_vif_val)}"
-                )
-            else:
-                ma_summary = "Model A (2변수): 현재 필터 표본 부족"
-
-            if reg_multi_3.get("ok"):
-                mb_vif_val = max(reg_multi_3["vifs"].values()) if reg_multi_3.get("vifs") else float("nan")
-                mb_vif_txt = _fmt_vif(mb_vif_val)
-            else:
-                mb_vif_txt = "표본 부족"
-
-            limit_rows = [
-                (
-                    "실증 결론",
-                    T.DATA_OPEN,
-                    f"{flop_summary} · {ma_summary}",
-                ),
-                (
-                    "관측 자료 한계",
-                    T.DATA_REG_LINE,
-                    "Kaplan(2020)의 통제 실험(cross-entropy loss)과 달리 기업·아키텍처·사후학습이 혼재된 관측 자료의 "
-                    "다운스트림 정답률(0~1) 실증이며, 회귀선은 관측 범위 내부만 표시합니다(미래 외삽 금지).",
-                ),
-                (
-                    "비공개 결측 편향",
-                    T.DATA_CLOSED,
-                    f"최신 Closed 모델의 규모 정보 비공개로 결측이 집중됩니다 "
-                    f"(Active Parameters 공개율 Open {o_ap_txt} vs Closed {c_ap_txt}, 결측 임의 대체 없음).",
-                ),
-                (
-                    "다중공선성",
-                    "#B84D00",
-                    f"C ≈ 6ND 구조 때문에 Model B(3변수)에 FLOP을 동시 투입하면 Max VIF={mb_vif_txt}로 "
-                    "개별 계수가 불안정해지므로, 2변수 Model A와 단일 FLOP 모형을 분리해 해석합니다.",
-                ),
-                (
-                    "벤치마크 점수",
-                    "#475569",
-                    f"{bench_choice} 정답률의 범위는 0~1이며, {random_line:.2f}는 무작위 응답 기준선입니다.",
-                ),
-                (
-                    "FLOP 회귀 진단",
-                    "#475569",
-                    f"유의수준 5% 기준 · 선형성(RESET): {reset_p_txt} · 등분산(Breusch–Pagan): {bp_summary}.",
-                ),
-            ]
-            limit_html = "".join(
-                f"<tr>"
-                f"<td><span class='col-guide-role'>"
-                f"<span class='sunburst-swatch' style='background:{clr};'></span>"
-                f"{html.escape(tag)}</span></td>"
-                f"<td>{html.escape(desc)}</td>"
-                f"</tr>"
-                for tag, clr, desc in limit_rows
-            )
-            st.markdown(
-                "<table class='col-guide-table'>"
-                "<thead><tr><th>구분</th><th>데이터 근거 및 해석 주의사항</th></tr></thead>"
-                f"<tbody>{limit_html}</tbody>"
-                "</table>",
-                unsafe_allow_html=True,
-            )
+            _render_conclusion_table(core_conclusions["rows"])
 
     # ── TAB 7: Free Explorer (13 Numeric/Date Variables + Auto Conclusions) ──
     with tab_explore:

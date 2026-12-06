@@ -1193,6 +1193,9 @@ RAW_COLUMN_META: dict[str, dict[str, str]] = {
     "System": {
         "group": "meta",
         "short": "System",
+        "zoom_title": "System",
+        "zoom_ko": "모델명",
+        "ko_short": "AI 모델 명칭",
         "dtype": "텍스트",
         "usage": "채택 · 모델 식별자 (1행=1모델)",
         "desc": "AI 모델 명칭",
@@ -1200,13 +1203,19 @@ RAW_COLUMN_META: dict[str, dict[str, str]] = {
     "Date": {
         "group": "meta",
         "short": "Date",
+        "zoom_title": "Date",
+        "zoom_ko": "공개일",
+        "ko_short": "모델 최초 공개일",
         "dtype": "날짜",
         "usage": "채택 · 출시 시점 X축",
         "desc": "모델 최초 공개일 (YYYY-MM-DD)",
     },
     "Open/Closed": {
         "group": "meta",
-        "short": "Open/Cls",
+        "short": "Open/C",
+        "zoom_title": "Open/Cls",
+        "zoom_ko": "공개여부",
+        "ko_short": "가중치 공개 여부",
         "dtype": "범주(2)",
         "usage": "채택 · 접근성 그룹 구분",
         "desc": "가중치 공개 여부 (Open / Closed)",
@@ -1214,6 +1223,9 @@ RAW_COLUMN_META: dict[str, dict[str, str]] = {
     "Trust in benchmark results": {
         "group": "meta",
         "short": "Trust",
+        "zoom_title": "Trust",
+        "zoom_ko": "신뢰도",
+        "ko_short": "벤치마크 신뢰 플래그",
         "dtype": "정수(0/1)",
         "usage": "참고 · 원자료 신뢰 플래그",
         "desc": "벤치마크 오염·신뢰 여부 지표",
@@ -1221,20 +1233,29 @@ RAW_COLUMN_META: dict[str, dict[str, str]] = {
     "Training compute (FLOP)": {
         "group": "scale",
         "short": "FLOP",
+        "zoom_title": "FLOP",
+        "zoom_ko": "연산량",
+        "ko_short": "사전학습 연산량 (FLOP)",
         "dtype": "수치(지수)",
         "usage": "채택 · 주 독립변수 X₁",
         "desc": "사전학습 연산량 (FLOP)",
     },
     "Active Parameters": {
         "group": "scale",
-        "short": "Active P.",
+        "short": "Active",
+        "zoom_title": "Active P.",
+        "zoom_ko": "활성파라",
+        "ko_short": "추론 시 활성 파라미터 수",
         "dtype": "수치(정수)",
         "usage": "채택 · 주 독립변수 X₂",
         "desc": "추론 시 활성 파라미터 수",
     },
     "Model size (parameters)": {
         "group": "scale",
-        "short": "Model sz",
+        "short": "Model",
+        "zoom_title": "Model sz",
+        "zoom_ko": "총파라",
+        "ko_short": "전체 파라미터 수",
         "dtype": "수치(정수)",
         "usage": "보조 비교 · 총 파라미터",
         "desc": "전체 파라미터 수 (단일회귀 보조 비교)",
@@ -1242,6 +1263,9 @@ RAW_COLUMN_META: dict[str, dict[str, str]] = {
     "Dataset size": {
         "group": "scale",
         "short": "Dataset",
+        "zoom_title": "Dataset",
+        "zoom_ko": "데이터",
+        "ko_short": "사전학습 토큰/데이터 규모",
         "dtype": "수치(정수)",
         "usage": "채택 · 주 독립변수 X₃",
         "desc": "사전학습 토큰/데이터 규모",
@@ -1249,6 +1273,9 @@ RAW_COLUMN_META: dict[str, dict[str, str]] = {
     "MMLU": {
         "group": "bench_used",
         "short": "MMLU",
+        "zoom_title": "MMLU",
+        "zoom_ko": "다분야 추론",
+        "ko_short": "다분야 객관식 추론 정확도",
         "dtype": "수치(0~1)",
         "usage": "채택 · 주 종속변수 Y₁",
         "desc": "다분야 객관식 추론 정확도 (유효율 1위)",
@@ -1256,6 +1283,9 @@ RAW_COLUMN_META: dict[str, dict[str, str]] = {
     "BBH": {
         "group": "bench_used",
         "short": "BBH",
+        "zoom_title": "BBH",
+        "zoom_ko": "고난도 추론",
+        "ko_short": "고난도 추론(BIG-Bench Hard)",
         "dtype": "수치(0~1)",
         "usage": "채택 · 주 종속변수 Y₂",
         "desc": "고난도 추론(BIG-Bench Hard) 정확도",
@@ -1263,6 +1293,9 @@ RAW_COLUMN_META: dict[str, dict[str, str]] = {
     "GPQA": {
         "group": "bench_unused",
         "short": "GPQA",
+        "zoom_title": "GPQA",
+        "zoom_ko": "과학",
+        "ko_short": "대학원 수준 과학 객관식",
         "dtype": "수치(0~1)",
         "usage": "미채택 · 유효율 50% 미만",
         "desc": "대학원 수준 과학 객관식 정확도",
@@ -1270,6 +1303,9 @@ RAW_COLUMN_META: dict[str, dict[str, str]] = {
     "LMSys Elo": {
         "group": "bench_unused",
         "short": "Elo",
+        "zoom_title": "Elo",
+        "zoom_ko": "선호",
+        "ko_short": "Chatbot Arena Elo 레이팅",
         "dtype": "수치(점수)",
         "usage": "미채택 · 유효율 50% 미만",
         "desc": "Chatbot Arena 인간 선호 Elo 레이팅",
@@ -1277,6 +1313,9 @@ RAW_COLUMN_META: dict[str, dict[str, str]] = {
     "SEAL Coding": {
         "group": "bench_unused",
         "short": "SEAL Cd",
+        "zoom_title": "SEAL Cd",
+        "zoom_ko": "코딩",
+        "ko_short": "Scale AI 코딩 평가",
         "dtype": "수치(점수)",
         "usage": "미채택 · 표본 극소 (<10%)",
         "desc": "Scale AI 코딩 평가 점수",
@@ -1284,6 +1323,9 @@ RAW_COLUMN_META: dict[str, dict[str, str]] = {
     "SEAL Instruction Following": {
         "group": "bench_unused",
         "short": "SEAL In",
+        "zoom_title": "SEAL In",
+        "zoom_ko": "지시",
+        "ko_short": "Scale AI 지시 이행 평가",
         "dtype": "수치(0~1)",
         "usage": "미채택 · 표본 극소 (<10%)",
         "desc": "Scale AI 지시 이행 평가",
@@ -1291,6 +1333,9 @@ RAW_COLUMN_META: dict[str, dict[str, str]] = {
     "SEAL Math": {
         "group": "bench_unused",
         "short": "SEAL Mt",
+        "zoom_title": "SEAL Mt",
+        "zoom_ko": "수학",
+        "ko_short": "Scale AI 수학 추론 평가",
         "dtype": "수치(0~1)",
         "usage": "미채택 · 표본 극소 (<10%)",
         "desc": "Scale AI 수학 추론 평가",
@@ -1298,41 +1343,59 @@ RAW_COLUMN_META: dict[str, dict[str, str]] = {
     "HELM MMLU": {
         "group": "bench_unused",
         "short": "HELM",
+        "zoom_title": "HELM",
+        "zoom_ko": "표준",
+        "ko_short": "Stanford HELM MMLU",
         "dtype": "수치(0~1)",
         "usage": "미채택 · 표본 극소 (<10%)",
         "desc": "Stanford HELM 표준화 MMLU",
     },
     "GPQA Notes": {
         "group": "notes",
-        "short": "GPQA Nt",
+        "short": "GPQA N.",
+        "zoom_title": "GPQA 주석",
+        "zoom_ko": "",
+        "ko_short": "GPQA 평가 방식 주석",
         "dtype": "텍스트",
         "usage": "참고 · 평가 출처 메모",
         "desc": "GPQA 평가 방식 주석",
     },
     "LMSys Elo Notes": {
         "group": "notes",
-        "short": "Elo Nt",
+        "short": "Elo N.",
+        "zoom_title": "Elo 주석",
+        "zoom_ko": "",
+        "ko_short": "LMSys 수집 기준일 메모",
         "dtype": "텍스트",
         "usage": "참고 · 수집일 메모",
         "desc": "LMSys 리더보드 스냅샷 기준일",
     },
     "Trust notes": {
         "group": "notes",
-        "short": "Trust Nt",
+        "short": "Trust N.",
+        "zoom_title": "오염 주석",
+        "zoom_ko": "",
+        "ko_short": "벤치마크 오염 검증 근거",
         "dtype": "텍스트",
         "usage": "참고 · 오염 검증 메모",
         "desc": "GSM1k 등 벤치마크 오염 검증 근거",
     },
     "Training compute notes": {
         "group": "notes",
-        "short": "FLOP Nt",
+        "short": "FLOP N.",
+        "zoom_title": "FLOP 주석",
+        "zoom_ko": "",
+        "ko_short": "연산량 추정 근거 메모",
         "dtype": "텍스트",
         "usage": "참고 · 연산량 추정 메모",
         "desc": "비공개 모델 연산량 추정 근거",
     },
     "MMLU Notes": {
         "group": "notes",
-        "short": "MMLU Nt",
+        "short": "MMLU N.",
+        "zoom_title": "MMLU 주석",
+        "zoom_ko": "",
+        "ko_short": "MMLU 평가 조건 주석",
         "dtype": "텍스트",
         "usage": "참고 · 평가 설정 메모",
         "desc": "few-shot / CoT 등 MMLU 조건 주석",
@@ -1340,20 +1403,29 @@ RAW_COLUMN_META: dict[str, dict[str, str]] = {
     "LMSys Elo 95% CI": {
         "group": "notes",
         "short": "Elo CI",
+        "zoom_title": "Elo CI",
+        "zoom_ko": "",
+        "ko_short": "Elo 95% 신뢰구간 표기",
         "dtype": "텍스트",
         "usage": "참고 · 신뢰구간 표기",
         "desc": "LMSys Elo 95% 신뢰구간 문자열",
     },
     "HELM MMLU Notes": {
         "group": "notes",
-        "short": "HELM Nt",
+        "short": "HELM N.",
+        "zoom_title": "HELM 주석",
+        "zoom_ko": "",
+        "ko_short": "HELM 평가 기준일 주석",
         "dtype": "텍스트",
         "usage": "참고 · 수집일 메모",
         "desc": "HELM 평가 기준일 주석",
     },
     "BBH Notes": {
         "group": "notes",
-        "short": "BBH Nt",
+        "short": "BBH N.",
+        "zoom_title": "BBH 주석",
+        "zoom_ko": "",
+        "ko_short": "BBH 평가 조건 주석",
         "dtype": "텍스트",
         "usage": "참고 · 평가 설정 메모",
         "desc": "3-shot 등 BBH 평가 조건 주석",
@@ -1415,8 +1487,213 @@ def _coverage_tint(tint_lo: str, tint_hi: str, pct_valid: float) -> str:
     return "#{:02X}{:02X}{:02X}".format(*rgb)
 
 
-def build_dataset_column_sunburst(df: pd.DataFrame, raw_cols: list[str]) -> go.Figure:
-    """Interactive 3-ring Dataset Column Wheel (Role 5 groups -> 24 columns -> Open/Closed/Missing on click)."""
+def _wrap_sunburst_col_title(col: str) -> str:
+    """Wrap long column names cleanly for the zoomed-in Sunburst center circle."""
+    if len(col) <= 18:
+        return col
+    if " (" in col:
+        return col.replace(" (", "<br>(", 1)
+    words = col.split(" ")
+    if len(words) >= 3:
+        mid = len(words) // 2
+        return " ".join(words[:mid]) + "<br>" + " ".join(words[mid:])
+    return col
+
+
+def _wrap_hover_text(text: str, max_chars: int = 34) -> str:
+    """Wrap long hover lines with <br> so Plotly tooltips never clip on 360px screens."""
+    if len(text) <= max_chars:
+        return text
+    words = text.split(" ")
+    lines: list[str] = []
+    cur = ""
+    for w in words:
+        cand = f"{cur} {w}".strip() if cur else w
+        if len(cand) <= max_chars or not cur:
+            cur = cand
+        else:
+            lines.append(cur)
+            cur = w
+    if cur:
+        lines.append(cur)
+    return "<br>".join(lines)
+
+
+def _wrap_hover_list(items: list[str], max_chars: int = 34) -> str:
+    """Wrap comma-separated column names onto <= max_chars lines for compact tooltips."""
+    lines: list[str] = []
+    cur = ""
+    for item in items:
+        cand = f"{cur}, {item}" if cur else item
+        if len(cand) <= max_chars or not cur:
+            cur = cand
+        else:
+            lines.append(cur)
+            cur = item
+    if cur:
+        lines.append(cur)
+    return "<br>".join(lines)
+
+
+def resolve_sunburst_parent_map(raw_cols: list[str]) -> dict[str, str]:
+    """Return canonical node-id -> parent-id mapping for 2-way Sunburst click sync."""
+    parent_map: dict[str, str] = {"root": ""}
+    valid_groups = {g["key"] for g in RAW_COLUMN_GROUPS}
+    for g in RAW_COLUMN_GROUPS:
+        parent_map[f"grp::{g['key']}"] = "root"
+    for col in raw_cols:
+        gkey = RAW_COLUMN_META.get(col, {}).get("group", "notes")
+        if gkey not in valid_groups:
+            gkey = "notes"
+        cid = f"col::{col}"
+        parent_map[cid] = f"grp::{gkey}"
+        for lkey in ("open", "closed", "missing"):
+            parent_map[f"leaf::{col}::{lkey}"] = cid
+    return parent_map
+
+
+def get_sunburst_focus_details(
+    df: pd.DataFrame,
+    raw_cols: list[str],
+    focus_id: str = "root",
+) -> dict[str, Any]:
+    """Return structured breakdown metadata for the currently focused Sunburst level."""
+    total_n = len(df)
+    is_open = df["_access"] == "Open" if "_access" in df.columns else pd.Series(False, index=df.index)
+    is_closed = df["_access"] == "Closed" if "_access" in df.columns else pd.Series(False, index=df.index)
+    n_open_all = int(is_open.sum())
+    n_closed_all = int(is_closed.sum())
+    col_masks = {col: _col_valid_mask(df, col) for col in raw_cols}
+
+    group_by_key = {g["key"]: g for g in RAW_COLUMN_GROUPS}
+
+    def _col_stat(col: str) -> dict[str, Any]:
+        meta = RAW_COLUMN_META.get(
+            col,
+            {
+                "group": "notes",
+                "short": col,
+                "zoom_title": col,
+                "zoom_ko": "",
+                "ko_short": col,
+                "dtype": "기타",
+                "usage": "참고",
+                "desc": col,
+            },
+        )
+        g = group_by_key.get(meta.get("group", "notes"), RAW_COLUMN_GROUPS[-1])
+        mask = col_masks[col]
+        n_valid = int(mask.sum())
+        n_open_v = int((mask & is_open).sum())
+        n_closed_v = int((mask & is_closed).sum())
+        n_missing = total_n - n_valid
+        pct_valid = (100.0 * n_valid / total_n) if total_n else 0.0
+        pct_missing = (100.0 * n_missing / total_n) if total_n else 0.0
+        pct_open_total = (100.0 * n_open_v / total_n) if total_n else 0.0
+        pct_closed_total = (100.0 * n_closed_v / total_n) if total_n else 0.0
+        open_rate = (100.0 * n_open_v / n_open_all) if n_open_all else None
+        closed_rate = (100.0 * n_closed_v / n_closed_all) if n_closed_all else None
+        return {
+            "col": col,
+            "short": meta["short"],
+            "ko_short": meta.get("ko_short", meta["desc"]),
+            "dtype": meta["dtype"],
+            "usage": meta["usage"],
+            "desc": meta["desc"],
+            "group_key": g["key"],
+            "group_label": g["label"],
+            "group_color": g["color"],
+            "n_valid": n_valid,
+            "n_missing": n_missing,
+            "n_open_v": n_open_v,
+            "n_closed_v": n_closed_v,
+            "pct_valid": pct_valid,
+            "pct_missing": pct_missing,
+            "pct_open_total": pct_open_total,
+            "pct_closed_total": pct_closed_total,
+            "open_rate": open_rate,
+            "closed_rate": closed_rate,
+            "total_n": total_n,
+            "n_open_all": n_open_all,
+            "n_closed_all": n_closed_all,
+        }
+
+    if focus_id.startswith("col::"):
+        target_col = focus_id[len("col::") :]
+        if target_col in col_masks:
+            st_col = _col_stat(target_col)
+            return {
+                "kind": "col",
+                "focus_id": focus_id,
+                "breadcrumb": ["원자료 전체", st_col["group_label"], target_col],
+                "col_stat": st_col,
+            }
+
+    if focus_id.startswith("grp::"):
+        target_key = focus_id[len("grp::") :]
+        if target_key in group_by_key:
+            g = group_by_key[target_key]
+            gcols = [
+                c for c in raw_cols if RAW_COLUMN_META.get(c, {}).get("group", "notes") == target_key
+            ]
+            gcols_sorted = sorted(gcols, key=lambda c: (-int(col_masks[c].sum()), c))
+            rows = [_col_stat(c) for c in gcols_sorted]
+            avg_cov = float(np.mean([r["pct_valid"] for r in rows])) if rows else 0.0
+            return {
+                "kind": "group",
+                "focus_id": focus_id,
+                "breadcrumb": ["원자료 전체", g["label"]],
+                "group": g,
+                "avg_cov": avg_cov,
+                "rows": rows,
+                "total_n": total_n,
+                "n_open_all": n_open_all,
+                "n_closed_all": n_closed_all,
+            }
+
+    # Default: root overview
+    group_summaries = []
+    for g in RAW_COLUMN_GROUPS:
+        gcols = [c for c in raw_cols if RAW_COLUMN_META.get(c, {}).get("group", "notes") == g["key"]]
+        if not gcols:
+            continue
+        covs = [100.0 * float(col_masks[c].mean()) for c in gcols] if total_n else [0.0]
+        group_summaries.append(
+            {
+                "key": g["key"],
+                "label": g["label"],
+                "color": g["color"],
+                "count": len(gcols),
+                "avg_cov": float(np.mean(covs)),
+                "criteria": g["criteria"],
+            }
+        )
+    overall_valid = sum(int(col_masks[c].sum()) for c in raw_cols)
+    overall_cov = (100.0 * overall_valid / (total_n * len(raw_cols))) if (total_n and raw_cols) else 0.0
+    return {
+        "kind": "root",
+        "focus_id": "root",
+        "breadcrumb": ["원자료 전체"],
+        "total_n": total_n,
+        "n_cols": len(raw_cols),
+        "n_open_all": n_open_all,
+        "n_closed_all": n_closed_all,
+        "overall_cov": overall_cov,
+        "groups": group_summaries,
+    }
+
+
+def build_dataset_column_sunburst(
+    df: pd.DataFrame,
+    raw_cols: list[str],
+    focus_id: str = "root",
+) -> go.Figure:
+    """Interactive 3-ring Dataset Column Wheel (Role 5 groups -> 24 columns -> Open/Closed/Missing).
+
+    Uses compact 2-line Korean+English zoomed labels, uniformtext hiding (`mode='hide'`),
+    upright horizontal text, and wrapped hover tooltips so slices never overlap, crush, or
+    vanish across desktop (1440px-820px) and mobile (390px-360px) viewports.
+    """
     total_n = len(df)
     if total_n == 0 or not raw_cols:
         fig = go.Figure()
@@ -1427,6 +1704,16 @@ def build_dataset_column_sunburst(df: pd.DataFrame, raw_cols: list[str]) -> go.F
     for col in raw_cols:
         gkey = RAW_COLUMN_META.get(col, {}).get("group", "notes")
         cols_by_group.setdefault(gkey, []).append(col)
+
+    valid_focus_ids = {"root"}
+    for g in RAW_COLUMN_GROUPS:
+        if cols_by_group.get(g["key"]):
+            valid_focus_ids.add(f"grp::{g['key']}")
+            for col in cols_by_group[g["key"]]:
+                valid_focus_ids.add(f"col::{col}")
+    active_level = focus_id if focus_id in valid_focus_ids else "root"
+    is_group_focus = active_level.startswith("grp::")
+    is_col_focus = active_level.startswith("col::")
 
     is_open = df["_access"] == "Open"
     is_closed = df["_access"] == "Closed"
@@ -1441,20 +1728,19 @@ def build_dataset_column_sunburst(df: pd.DataFrame, raw_cols: list[str]) -> go.F
 
     ids: list[str] = ["root"]
     labels: list[str] = [
-        f"<b>원자료</b><br>{len(raw_cols)}컬럼 · n={total_n}"
-        f"<br><span style='font-size:10px;color:{T.COLOR_TEXT_SECONDARY}'>클릭하여 확대</span>"
+        f"<b>원자료 전체</b><br>{len(raw_cols)}컬럼 · n={total_n}"
+        f"<br><span style='font-size:10px;color:{T.COLOR_TEXT_SECONDARY}'>조각 클릭 → 확대</span>"
     ]
     parents: list[str] = [""]
     values: list[int] = [total_n * len(raw_cols)]
     colors: list[str] = [SUNBURST_ROOT_BG]
     text_colors: list[str] = [_contrast_ink(SUNBURST_ROOT_BG)]
-    text_sizes: list[float] = [13.5]
     hover_texts: list[str] = [
-        f"<b>benchmarks_with_model_accessibility.csv</b><br>"
-        f"총 컬럼: <b>{len(raw_cols)}개</b> (5개 역할) · 현재 필터 모델: <b>{total_n}종</b><br>"
-        f"접근성: Open {n_open_all}종 ({open_share:.1f}%) · Closed {n_closed_all}종 ({closed_share:.1f}%)<br>"
+        f"<b>경로: 원자료 전체</b><br>"
+        f"총 컬럼: <b>{len(raw_cols)}개</b> (5개 역할) · 모델 <b>{total_n}종</b><br>"
+        f"Open {n_open_all}종 ({open_share:.1f}%) · Closed {n_closed_all}종 ({closed_share:.1f}%)<br>"
         f"전체 셀 유효 관측률: <b>{overall_cov_pct:.1f}%</b><br>"
-        f"<i>조각 클릭 시 하위 확대 · 중앙 원 클릭 시 상위 복귀</i>"
+        f"<i>조각 클릭 시 확대 · 중앙 원 클릭 시 복귀</i>"
     ]
 
     for g in RAW_COLUMN_GROUPS:
@@ -1472,25 +1758,40 @@ def build_dataset_column_sunburst(df: pd.DataFrame, raw_cols: list[str]) -> go.F
 
         ids.append(gid)
         wheel_lbl = g.get("wheel_label", g["label"])
-        labels.append(f"<b>{wheel_lbl}</b><br>({len(gcols_sorted)})")
+        if active_level == gid:
+            labels.append(
+                f"<b>{g['label']}</b><br>{len(gcols_sorted)}개 · 평균 {avg_cov:.0f}%"
+                f"<br><span style='font-size:10px'>▲ 클릭: 전체 복귀</span>"
+            )
+        else:
+            labels.append(f"<b>{wheel_lbl}</b><br>{len(gcols_sorted)}개 · {avg_cov:.0f}%")
         parents.append("root")
         values.append(total_n * len(gcols_sorted))
         colors.append(g["color"])
         text_colors.append(_contrast_ink(g["color"]))
-        text_sizes.append(12.5)
         cov_span = f"{min_cov:.0f}~{max_cov:.0f}%" if abs(max_cov - min_cov) >= 0.5 else f"{avg_cov:.0f}%"
+        criteria_wrapped = _wrap_hover_text(g["criteria"], max_chars=32)
+        cols_wrapped = _wrap_hover_list(gcols_sorted, max_chars=34)
         hover_texts.append(
-            f"<b>{g['label']}</b> · {len(gcols_sorted)}개 컬럼<br>"
-            f"분류 기준: {g['criteria']}<br>"
-            f"그룹 평균 유효율: <b>{avg_cov:.1f}%</b> (범위 {cov_span})<br>"
-            f"포함 컬럼: {', '.join(gcols_sorted)}<br>"
-            f"<i>클릭 시 그룹 확대 · 확대 후 중앙 원 클릭 시 전체 복귀</i>"
+            f"<b>경로: 원자료 › {g['label']}</b><br>"
+            f"컬럼 <b>{len(gcols_sorted)}개</b> · 평균 유효 <b>{avg_cov:.1f}%</b> ({cov_span})<br>"
+            f"분류: {criteria_wrapped}<br>"
+            f"포함: {cols_wrapped}<br>"
+            f"<i>클릭 시 확대 · 중앙 원 클릭 시 복귀</i>"
         )
 
         for col in gcols_sorted:
             meta = RAW_COLUMN_META.get(
                 col,
-                {"short": col, "dtype": "기타", "usage": "참고", "desc": col},
+                {
+                    "short": col,
+                    "zoom_title": col,
+                    "zoom_ko": "",
+                    "ko_short": col,
+                    "dtype": "기타",
+                    "usage": "참고",
+                    "desc": col,
+                },
             )
             valid_mask = col_masks[col]
             n_valid = int(valid_mask.sum())
@@ -1505,75 +1806,141 @@ def build_dataset_column_sunburst(df: pd.DataFrame, raw_cols: list[str]) -> go.F
             col_bg = _coverage_tint(g["tint_lo"], g["tint_hi"], pct_valid)
             cid = f"col::{col}"
             ids.append(cid)
-            labels.append(f"<b>{meta['short']}</b><br>{pct_valid:.0f}%")
+            if active_level == cid:
+                col_title = _wrap_sunburst_col_title(col)
+                labels.append(
+                    f"<b>{col_title}</b><br>{meta.get('ko_short', meta['desc'])}"
+                    f"<br>유효 {n_valid}/{total_n}종 ({pct_valid:.1f}%)"
+                    f"<br><span style='font-size:10px'>▲ 클릭: 상위 복귀</span>"
+                )
+            elif active_level == gid:
+                z_title = meta.get("zoom_title", meta["short"])
+                z_ko = meta.get("zoom_ko", "")
+                if z_ko:
+                    labels.append(f"<b>{z_title}</b><br>{z_ko} {pct_valid:.0f}%")
+                else:
+                    labels.append(f"<b>{z_title}</b><br>{pct_valid:.0f}%")
+            else:
+                labels.append(f"<b>{meta['short']}</b><br>{pct_valid:.0f}%")
             parents.append(gid)
             values.append(total_n)
             colors.append(col_bg)
             text_colors.append(_contrast_ink(col_bg))
-            text_sizes.append(10.0)
+            open_rate_txt = f"{open_rate:.1f}% ({n_open_v}/{n_open_all})" if n_open_all else "-"
+            closed_rate_txt = f"{closed_rate:.1f}% ({n_closed_v}/{n_closed_all})" if n_closed_all else "-"
+            desc_wrapped = _wrap_hover_text(f"{meta['desc']} ({meta['dtype']})", max_chars=34)
             hover_texts.append(
-                f"<b>{col}</b> · {meta['dtype']}<br>"
-                f"역할: {g['label']} · {meta['usage']}<br>"
-                f"설명: {meta['desc']}<br>"
-                f"유효 표본: <b>{n_valid}/{total_n}종 ({pct_valid:.1f}%)</b> · 결측 {n_missing}종 ({pct_missing:.1f}%)<br>"
-                f"Open 공개율: <b>{open_rate:.1f}%</b> ({n_open_v}/{n_open_all}) · "
-                f"Closed 공개율: <b>{closed_rate:.1f}%</b> ({n_closed_v}/{n_closed_all})<br>"
-                f"<i>클릭 시 Open / Closed / 결측 확대 · 중앙 원 클릭 시 상위 복귀</i>"
+                f"<b>경로: {g['label']} › {col}</b><br>"
+                f"설명: {desc_wrapped}<br>"
+                f"역할: {meta['usage']}<br>"
+                f"유효: <b>{n_valid}/{total_n}종 ({pct_valid:.1f}%)</b> · 결측 {n_missing}종<br>"
+                f"Open {open_rate_txt} · Closed {closed_rate_txt}<br>"
+                f"<i>클릭 시 상세 확대 · 중앙 원 클릭 시 복귀</i>"
             )
 
             leaf_items = [
-                ("open", "Open 유효", n_open_v, T.DATA_OPEN),
-                ("closed", "Closed 유효", n_closed_v, T.DATA_CLOSED),
-                ("missing", "결측 (NaN)", n_missing, SUNBURST_MISSING_COLOR),
+                ("open", "Open 유효", "Open", n_open_v, T.DATA_OPEN),
+                ("closed", "Closed 유효", "Closed", n_closed_v, T.DATA_CLOSED),
+                ("missing", "결측 (NaN)", "결측", n_missing, SUNBURST_MISSING_COLOR),
             ]
-            for lkey, llabel, lcnt, lcolor in leaf_items:
+            for lkey, llabel, lshort, lcnt, lcolor in leaf_items:
                 if lcnt <= 0:
                     continue
                 lpct = 100.0 * lcnt / total_n
                 if lkey == "open":
-                    sub_detail = f"Open 내 공개율 <b>{open_rate:.1f}%</b> ({n_open_v}/{n_open_all})"
+                    sub_detail = (
+                        f"Open 내 공개율 <b>{open_rate:.1f}%</b> ({n_open_v}/{n_open_all})"
+                        if n_open_all
+                        else "Open 0종"
+                    )
+                    group_rate_line = f"<br>Open 내 {open_rate:.0f}%" if n_open_all else ""
                 elif lkey == "closed":
-                    sub_detail = f"Closed 내 공개율 <b>{closed_rate:.1f}%</b> ({n_closed_v}/{n_closed_all})"
+                    sub_detail = (
+                        f"Closed 내 공개율 <b>{closed_rate:.1f}%</b> ({n_closed_v}/{n_closed_all})"
+                        if n_closed_all
+                        else "Closed 0종"
+                    )
+                    group_rate_line = f"<br>Closed 내 {closed_rate:.0f}%" if n_closed_all else ""
                 else:
                     sub_detail = f"전체 중 결측 비중 <b>{pct_missing:.1f}%</b>"
+                    group_rate_line = ""
+
                 ids.append(f"leaf::{col}::{lkey}")
-                labels.append(f"<b>{llabel}</b><br>{lcnt} ({lpct:.0f}%)")
+                if active_level == cid:
+                    if lpct >= 14.0:
+                        labels.append(f"<b>{llabel}</b><br>{lcnt}종 (전체 {lpct:.0f}%){group_rate_line}")
+                    else:
+                        labels.append(f"<b>{lshort}</b><br>{lcnt}종 ({lpct:.0f}%)")
+                elif active_level == gid:
+                    if lpct >= 22.0:
+                        labels.append(f"<b>{llabel}</b><br>{lcnt}종 ({lpct:.0f}%)")
+                    elif lpct >= 15.0:
+                        labels.append(f"<b>{lshort}</b><br>{lcnt}종")
+                    else:
+                        labels.append(f"<b>{lshort}</b><br>{lcnt}")
+                else:
+                    labels.append(f"<b>{lshort}</b><br>{lcnt}종 ({lpct:.0f}%)")
                 parents.append(cid)
                 values.append(lcnt)
                 colors.append(lcolor)
                 text_colors.append(_contrast_ink(lcolor))
-                text_sizes.append(10.5)
+                leaf_desc_wrapped = _wrap_hover_text(f"{meta['desc']} ({meta['usage']})", max_chars=34)
                 hover_texts.append(
-                    f"<b>{col} · {llabel}</b><br>"
-                    f"역할: {g['label']} · {meta['usage']}<br>"
-                    f"모델 수: <b>{lcnt}/{total_n}종 ({lpct:.1f}%)</b> · {sub_detail}<br>"
-                    f"<i>중앙 원 클릭 시 상위 단계로 복귀</i>"
+                    f"<b>경로: {g['label']} › {col} › {llabel}</b><br>"
+                    f"설명: {leaf_desc_wrapped}<br>"
+                    f"모델: <b>{lcnt}/{total_n}종 (전체 {lpct:.1f}%)</b><br>"
+                    f"{sub_detail}<br>"
+                    f"<i>중앙 원 클릭 시 상위 복귀</i>"
                 )
 
-    font_spec = dict(family=FONT_FAMILY, size=text_sizes, color=text_colors)
+    active_maxdepth = 2 if is_col_focus else 3
+    orientation = "horizontal"
+    if is_col_focus:
+        base_font_size = 12.5
+        min_font_size = 8.5
+    elif is_group_focus:
+        base_font_size = 11.0
+        min_font_size = 7.0
+    else:
+        base_font_size = 11.0
+        min_font_size = 7.0
+
+    font_spec = dict(family=FONT_FAMILY, size=base_font_size, color=text_colors)
     fig = go.Figure(
         go.Sunburst(
             ids=ids,
             labels=labels,
             parents=parents,
             values=values,
+            level=active_level,
             branchvalues="total",
-            maxdepth=3,
+            maxdepth=active_maxdepth,
             sort=False,
+            domain=dict(x=[0.0, 1.0], y=[0.0, 1.0]),
             root=dict(color=SUNBURST_ROOT_BG),
             leaf=dict(opacity=1.0),
-            insidetextorientation="auto",
+            insidetextorientation=orientation,
             textinfo="label",
             textfont=font_spec,
             insidetextfont=font_spec,
             outsidetextfont=font_spec,
-            marker=dict(colors=colors, line=dict(color=T.COLOR_BG_CARD, width=1.8)),
+            marker=dict(colors=colors, line=dict(color=T.COLOR_BG_CARD, width=1.4)),
             hovertext=hover_texts,
             hovertemplate="%{hovertext}<extra></extra>",
         )
     )
     _base_layout(fig, height=485, margin=dict(l=2, r=2, t=4, b=4), show_legend=False)
-    fig.update_layout(transition=dict(duration=320, easing="cubic-in-out"))
+    fig.update_layout(
+        uirevision=active_level,
+        hoverlabel=dict(
+            bgcolor="rgba(11, 21, 36, 0.94)",
+            bordercolor=T.DATA_GRAY_5,
+            font=dict(family=FONT_FAMILY, size=11.5, color=T.COLOR_ON_DARK),
+            namelength=-1,
+        ),
+        uniformtext=dict(minsize=min_font_size, mode="hide"),
+        transition=dict(duration=260, easing="cubic-in-out"),
+    )
     return fig
 
 
