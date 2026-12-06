@@ -1,9 +1,9 @@
 """Scaling Law Verification Dashboard (2019–2024).
 
-Interactive 7-tab Streamlit + Plotly dashboard evaluating whether AI scaling
+Interactive 8-tab Streamlit + Plotly dashboard evaluating whether AI scaling
 laws hold across real-world models in Epoch AI's
 `benchmarks_with_model_accessibility.csv` dataset (131 models, 24 raw columns),
-including a 13-variable Free Explorer tab with automated empirical conclusions.
+including a 13-variable Free Explorer tab and a dedicated Core Conclusions tab.
 """
 from __future__ import annotations
 
@@ -365,21 +365,8 @@ st.html(
         color: var(--color-on-dark);
         word-break: keep-all;
     }}
-    div.st-key-top_conclusion_box {{
-        margin: 0 0 0.75rem 0;
-    }}
-    div.st-key-top_conclusion_box div[data-testid="stExpander"] > details {{
-        border-left: 4px solid var(--data-open) !important;
-    }}
-    div.st-key-top_conclusion_box div[data-testid="stExpander"] > details > summary {{
-        font-family: var(--font-family-heading);
-        font-size: 0.84rem;
-        font-weight: 700;
-        color: var(--color-text-primary);
-        padding: 0.52rem 0.88rem;
-    }}
 
-    /* ── 7-Tab Presentation Navigation Rail (`st.tabs`) ─────────────────────── */
+    /* ── 8-Tab Presentation Navigation Rail (`st.tabs`) ─────────────────────── */
     div[data-testid="stTabs"] [data-baseweb="tab-list"] {{
         background: var(--color-bg-muted);
         border: 1px solid var(--color-border);
@@ -397,18 +384,18 @@ st.html(
         min-width: 0;
         justify-content: center;
         border-radius: var(--radius-element);
-        padding: 0.42rem 0.30rem;
+        padding: 0.42rem 0.22rem;
         background: transparent;
         color: var(--color-text-secondary);
         font-family: var(--font-family-heading);
         font-weight: 600;
-        font-size: 0.75rem;
+        font-size: 0.73rem;
         transition: background-color var(--duration-fast) var(--ease-standard),
                     color var(--duration-fast) var(--ease-standard),
                     box-shadow var(--duration-fast) var(--ease-standard);
     }}
     div[data-testid="stTabs"] button[data-baseweb="tab"] p {{
-        font-size: 0.75rem;
+        font-size: 0.73rem;
         font-weight: 600;
         margin: 0;
         white-space: nowrap;
@@ -426,15 +413,16 @@ st.html(
         color: var(--color-on-dark);
         font-weight: 700;
     }}
-    @media (max-width: 1180px) {{
+    @media (max-width: 1220px) {{
         div[data-testid="stTabs"] [data-baseweb="tab-list"] {{
-            flex-wrap: wrap !important;
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
             gap: 4px;
         }}
         div[data-testid="stTabs"] button[data-baseweb="tab"] {{
-            flex: 1 1 auto;
-            min-width: max-content;
-            padding: 0.42rem 0.62rem;
+            width: 100%;
+            min-width: 0;
+            padding: 0.42rem 0.36rem;
         }}
     }}
     @media (max-width: 720px) {{
@@ -448,9 +436,160 @@ st.html(
             min-width: 0;
             padding: 0.44rem 0.40rem;
         }}
-        div[data-testid="stTabs"] button[data-baseweb="tab"]:last-of-type {{
-            grid-column: 1 / -1;
+    }}
+
+    /* ── Tab 8 (Core Conclusions) Executive Synthesis Cards ─────────────────── */
+    .conclusion-verdict-head {{
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.42rem 0.75rem;
+        margin-bottom: 0.50rem;
+    }}
+    .conclusion-kicker {{
+        font-family: var(--font-family-code);
+        font-size: 0.71rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        color: var(--color-text-muted);
+    }}
+    .conclusion-status-pill {{
+        display: inline-flex;
+        align-items: center;
+        padding: 0.16rem 0.62rem;
+        border-radius: var(--radius-full);
+        font-family: var(--font-family-heading);
+        font-size: 0.73rem;
+        font-weight: 700;
+        white-space: nowrap;
+    }}
+    .conclusion-question {{
+        font-family: var(--font-family-heading);
+        font-size: 1.02rem;
+        font-weight: 800;
+        color: var(--color-text-primary);
+        line-height: 1.38;
+        margin: 0 0 0.42rem 0;
+        word-break: keep-all;
+    }}
+    .conclusion-verdict-body {{
+        font-size: 0.85rem;
+        line-height: 1.60;
+        color: var(--color-text-primary);
+        background: var(--color-bg-body);
+        border: 1px solid var(--color-border);
+        border-left: 4px solid var(--verdict-stripe, var(--data-open));
+        border-radius: var(--radius-element);
+        padding: 0.68rem 0.86rem;
+        margin: 0 0 0.78rem 0;
+        word-break: keep-all;
+    }}
+    .conclusion-kpi-grid {{
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.62rem;
+    }}
+    @media (max-width: 960px) {{
+        .conclusion-kpi-grid {{
+            grid-template-columns: repeat(2, minmax(0, 1fr));
         }}
+    }}
+    @media (max-width: 480px) {{
+        .conclusion-kpi-grid {{
+            grid-template-columns: 1fr;
+        }}
+    }}
+    .conclusion-kpi-chip {{
+        background: var(--color-bg-body);
+        border: 1px solid var(--color-border);
+        border-top: 3px solid var(--chip-accent, var(--data-open));
+        border-radius: var(--radius-element);
+        padding: 0.56rem 0.72rem;
+        min-width: 0;
+    }}
+    .conclusion-kpi-label {{
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: var(--color-text-secondary);
+        margin-bottom: 0.20rem;
+        word-break: keep-all;
+    }}
+    .conclusion-kpi-val {{
+        font-family: var(--font-family-heading);
+        font-size: clamp(0.95rem, 1.12vw, 1.10rem);
+        font-weight: 800;
+        color: var(--color-text-primary);
+        font-variant-numeric: tabular-nums;
+        line-height: 1.25;
+        white-space: nowrap;
+        margin-bottom: 0.16rem;
+    }}
+    .conclusion-kpi-sub {{
+        font-family: var(--font-family-code);
+        font-size: 0.70rem;
+        color: var(--color-text-secondary);
+        line-height: 1.38;
+        word-break: keep-all;
+    }}
+    .conclusion-findings-grid {{
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.72rem;
+    }}
+    @media (max-width: 760px) {{
+        .conclusion-findings-grid {{
+            grid-template-columns: 1fr;
+        }}
+    }}
+    .conclusion-finding-card {{
+        background: var(--color-bg-body);
+        border: 1px solid var(--color-border);
+        border-left: 3px solid var(--finding-accent, var(--data-open));
+        border-radius: var(--radius-element);
+        padding: 0.72rem 0.84rem;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.30rem;
+    }}
+    .conclusion-finding-top {{
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.28rem 0.50rem;
+    }}
+    .conclusion-finding-title {{
+        font-family: var(--font-family-heading);
+        font-size: 0.84rem;
+        font-weight: 700;
+        color: var(--color-text-primary);
+        word-break: keep-all;
+    }}
+    .conclusion-finding-tab {{
+        font-family: var(--font-family-code);
+        font-size: 0.68rem;
+        font-weight: 600;
+        color: var(--color-text-secondary);
+        background: var(--color-bg-card);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-full);
+        padding: 0.08rem 0.48rem;
+        white-space: nowrap;
+    }}
+    .conclusion-finding-lead {{
+        font-size: 0.80rem;
+        font-weight: 700;
+        color: var(--color-text-primary);
+        line-height: 1.44;
+        word-break: keep-all;
+    }}
+    .conclusion-finding-body {{
+        font-size: 0.77rem;
+        color: var(--color-text-secondary);
+        line-height: 1.54;
+        word-break: keep-all;
     }}
 
     /* ── Tab 7 (Free Explorer) Preset Bar & Axis Controls ───────────────────── */
@@ -564,7 +703,8 @@ st.html(
         border-radius: var(--radius-element);
         padding: 0.30rem 0.72rem;
         margin: 0 0 0.75rem 0;
-        line-height: 1.4;
+        line-height: 1.45;
+        word-break: keep-all;
     }}
     .panel-title {{
         font-family: var(--font-family-heading);
@@ -1429,8 +1569,8 @@ def _build_core_conclusions(
         verdict_badge = "결론 안내"
         verdict_accent = T.COLOR_HERO_BLUE
         verdict_text = (
-            "차트 회귀선 표시가 꺼져 있습니다. 아래 '핵심 결론 및 해석의 한계' 표나 06 · 회귀 진단 탭에서 "
-            "전체 실증 수치와 한계를 바로 확인하거나, 사이드바에서 회귀선을 켤 수 있습니다."
+            "차트 회귀선 표시가 꺼져 있습니다. '08 · 핵심 결론' 탭에서 전체 실증 요약과 해석의 한계를 "
+            "확인하거나, 사이드바에서 회귀선을 켤 수 있습니다."
         )
     elif reg_dir_flop.get("ok"):
         p_act = float(reg_dir_flop["p"])
@@ -1556,6 +1696,410 @@ def _render_conclusion_table(
         "</table>",
         unsafe_allow_html=True,
     )
+
+
+def _line_pass_summary(reg: dict[str, Any]) -> str:
+    if not reg.get("ok") or not reg.get("line"):
+        return "-"
+    lrows = evaluate_line_table(reg["line"])
+    ok_n = sum(1 for r in lrows if r.get("Status") == "OK")
+    return f"{ok_n} / 4"
+
+
+def _build_tab8_synthesis(
+    *,
+    view: pd.DataFrame,
+    bench_choice: str,
+    yr_span_txt: str,
+    open_n: int,
+    closed_n: int,
+    show_reg: bool,
+    core_conclusions: dict[str, Any],
+    reg_time_perf: dict[str, Any],
+    reg_time_flop: dict[str, Any],
+    reg_dir_flop: dict[str, Any],
+    reg_dir_param: dict[str, Any],
+    reg_dir_total: dict[str, Any],
+    reg_dir_data: dict[str, Any],
+    reg_multi_2: dict[str, Any],
+    reg_multi_3: dict[str, Any],
+) -> dict[str, Any]:
+    """Assemble structured Tab 08 conclusions, KPI chips, 4 findings, and evidence matrix."""
+    open_sub = view[view["_access"] == "Open"]
+    closed_sub = view[view["_access"] == "Closed"]
+
+    def _rate_txt(df_sub: pd.DataFrame, col: str) -> str:
+        return f"{100.0 * df_sub[col].notna().mean():.1f}%" if len(df_sub) > 0 else "-"
+
+    o_ap = _rate_txt(open_sub, "Active Parameters")
+    c_ap = _rate_txt(closed_sub, "Active Parameters")
+    o_fl = _rate_txt(open_sub, "Training compute (FLOP)")
+    c_fl = _rate_txt(closed_sub, "Training compute (FLOP)")
+    tot_n = len(view)
+    bench_valid_n = int(pd.to_numeric(view[bench_choice], errors="coerce").notna().sum())
+
+    # Light-surface WCAG AA+ badge & stripe colors matched to verdict status
+    v_badge = str(core_conclusions["verdict_badge"])
+    if "부분 성립" in v_badge:
+        pill_bg, pill_fg, stripe_clr = T.COLOR_OK_BG, T.COLOR_OK_TEXT, "#0F766E"
+    elif "결론 안내" in v_badge:
+        pill_bg, pill_fg, stripe_clr = "#E8F2FD", T.DATA_REG_LINE, T.DATA_OPEN
+    else:
+        pill_bg, pill_fg, stripe_clr = T.COLOR_WARN_BG, T.COLOR_WARN_TEXT, T.DATA_CLOSED
+
+    # ── 4 Summary Evidence KPI Chips ─────────────────────────────────────────
+    if not show_reg:
+        chip_flop = {
+            "label": f"연산량 설명력 (FLOP → {bench_choice})",
+            "value": "회귀선 꺼짐",
+            "sub": "사이드바에서 회귀선 표시를 켜면 산출됩니다",
+            "accent": T.DATA_NEUTRAL,
+        }
+        chip_multi = {
+            "label": "다중 회귀 (Model A · 2변수)",
+            "value": "회귀선 꺼짐",
+            "sub": "Active Parameters + Dataset size",
+            "accent": T.DATA_NEUTRAL,
+        }
+        chip_time = {
+            "label": f"연간 성능 변화 ({bench_choice})",
+            "value": "회귀선 꺼짐",
+            "sub": f"기간 {yr_span_txt} · 유효 n={bench_valid_n}",
+            "accent": T.DATA_NEUTRAL,
+        }
+    else:
+        if reg_dir_flop.get("ok"):
+            p_hc3_s = format_p(reg_dir_flop.get("p_hc3")).replace(" ", "\u00a0")
+            chip_flop = {
+                "label": f"연산량 설명력 (FLOP → {bench_choice})",
+                "value": f"R² = {reg_dir_flop['r2']:.3f}",
+                "sub": f"10배당 {reg_dir_flop['b1']:+.3f} · n={reg_dir_flop['n']} · HC3\u00a0{p_hc3_s}",
+                "accent": T.DATA_OPEN,
+            }
+        else:
+            chip_flop = {
+                "label": f"연산량 설명력 (FLOP → {bench_choice})",
+                "value": "표본 부족",
+                "sub": str(reg_dir_flop.get("reason", "n < 4")),
+                "accent": T.DATA_CLOSED,
+            }
+
+        if reg_multi_2.get("ok"):
+            ma_vif = max(reg_multi_2["vifs"].values()) if reg_multi_2.get("vifs") else float("nan")
+            chip_multi = {
+                "label": "다중 회귀 (Model A · 2변수)",
+                "value": f"Adj. R² = {reg_multi_2['adj_r2']:.3f}",
+                "sub": f"n={reg_multi_2['n']} · Max\u00a0VIF={_fmt_vif(ma_vif)}",
+                "accent": "#0F766E",
+            }
+        else:
+            chip_multi = {
+                "label": "다중 회귀 (Model A · 2변수)",
+                "value": "표본 부족",
+                "sub": str(reg_multi_2.get("reason", "n < 5")),
+                "accent": T.DATA_CLOSED,
+            }
+
+        if reg_time_perf.get("ok"):
+            p_time_s = format_p(reg_time_perf["p"]).replace(" ", "\u00a0")
+            chip_time = {
+                "label": f"연간 성능 변화 ({bench_choice})",
+                "value": f"{reg_time_perf['b1']:+.3f} / 년",
+                "sub": f"R²={reg_time_perf['r2']:.3f} · n={reg_time_perf['n']} · {p_time_s}",
+                "accent": T.DATA_REG_LINE,
+            }
+        else:
+            chip_time = {
+                "label": f"연간 성능 변화 ({bench_choice})",
+                "value": "표본 부족",
+                "sub": str(reg_time_perf.get("reason", "n < 4")),
+                "accent": T.DATA_CLOSED,
+            }
+
+    if open_n > 0 and closed_n > 0:
+        acc_label = "표본 구성 (Open / Closed)"
+        acc_val = f"{open_n}종 / {closed_n}종"
+        acc_sub = f"Active Params 공개율 {o_ap} vs {c_ap}"
+    elif open_n > 0:
+        acc_label = "표본 구성 (Open 단독)"
+        acc_val = f"Open {open_n}종"
+        acc_sub = f"Active Params 공개율 {o_ap} · Closed 제외"
+    else:
+        acc_label = "표본 구성 (Closed 단독)"
+        acc_val = f"Closed {closed_n}종"
+        acc_sub = f"Active Params 공개율 {c_ap} · Open 제외"
+
+    chip_access = {
+        "label": acc_label,
+        "value": acc_val,
+        "sub": acc_sub,
+        "accent": T.DATA_CLOSED,
+    }
+    kpi_chips = [chip_flop, chip_multi, chip_time, chip_access]
+
+    # ── 4 Structured Empirical Findings (2x2 Grid) ───────────────────────────
+    if open_n > 0 and closed_n > 0:
+        f1_head = (
+            f"실제 AI 모델 {tot_n}종(Open {open_n} · Closed {closed_n}) 중 "
+            f"Active Parameters 공개율은 Open {o_ap} vs Closed {c_ap}로 큰 격차가 존재합니다."
+        )
+        f1_body = (
+            f"Training compute (FLOP) 공개율도 Open {o_fl} vs Closed {c_fl}로 차이가 있으며, "
+            f"{bench_choice} 유효 모델은 {bench_valid_n}종({100.0 * bench_valid_n / max(tot_n, 1):.1f}%)입니다. "
+            "최신 비공개 모델의 규모 결측을 임의 대체하지 않고 유효 표본 n을 투명하게 유지하므로, "
+            "추정 결과를 전체 AI 산업의 무편향 대표치로 일반화할 수 없습니다."
+        )
+    elif open_n > 0:
+        f1_head = f"현재 필터는 Open 모델 {open_n}종만 포함하며, Active Parameters 공개율은 {o_ap}입니다."
+        f1_body = (
+            f"Training compute (FLOP) 공개율은 {o_fl}, {bench_choice} 유효 모델은 {bench_valid_n}종입니다. "
+            "Closed 모델이 제외되어 있으므로 공개·비공개 간 격차를 확인하려면 사이드바에서 Closed를 함께 선택해 주세요."
+        )
+    else:
+        f1_head = f"현재 필터는 Closed 모델 {closed_n}종만 포함하며, Active Parameters 공개율은 {c_ap}입니다."
+        f1_body = (
+            f"Training compute (FLOP) 공개율은 {c_fl}, {bench_choice} 유효 모델은 {bench_valid_n}종입니다. "
+            "비공개 모델은 규모 변수 결측이 집중되어 유효 회귀 표본이 크게 줄어듭니다."
+        )
+
+    if not show_reg:
+        f2_head = f"기간 {yr_span_txt}의 {tot_n}종 모델 분포는 확인 가능하며, 회귀선을 켜면 연간 추세가 산출됩니다."
+        f2_body = (
+            "사이드바에서 'OLS 회귀선 + 95% 신뢰구간'을 활성화하면 출시 시점 대비 벤치마크 상승 속도와 "
+            "연산량(FLOP)의 연간 로그 증가 배수를 정량적으로 비교할 수 있습니다."
+        )
+    else:
+        t_perf_part = (
+            f"{bench_choice}는 연평균 {reg_time_perf['b1']:+.3f} 변화(R²={reg_time_perf['r2']:.3f}, "
+            f"{format_p(reg_time_perf['p'])}, n={reg_time_perf['n']})"
+            if reg_time_perf.get("ok")
+            else f"{bench_choice} 시간 추세는 표본 부족({reg_time_perf.get('reason', 'n < 4')})"
+        )
+        if reg_time_flop.get("ok"):
+            b1_fl = float(reg_time_flop["b1"])
+            if math.isfinite(b1_fl) and abs(b1_fl) <= 6.0:
+                yr_mult = 10.0 ** b1_fl
+                mult_txt = f"연 ×{yr_mult:.1f}배" if yr_mult < 1000.0 else f"연 ×{yr_mult:.1e}배"
+                t_flop_part = (
+                    f"Training compute (FLOP)는 연평균 log10 {b1_fl:+.2f}({mult_txt}, "
+                    f"R²={reg_time_flop['r2']:.3f}, n={reg_time_flop['n']}) 추세를 보입니다."
+                )
+            else:
+                t_flop_part = (
+                    f"Training compute (FLOP)는 연평균 log10 {b1_fl:+.2f}/년 "
+                    f"(R²={reg_time_flop['r2']:.3f}, n={reg_time_flop['n']}) 추세를 보입니다."
+                )
+        else:
+            t_flop_part = f"Training compute (FLOP) 시간 추세는 표본 부족({reg_time_flop.get('reason', 'n < 4')})입니다."
+        f2_head = f"{yr_span_txt} 구간에서 {t_perf_part}로 관측됩니다."
+        f2_body = (
+            f"같은 기간 {t_flop_part} 다만 출시 시점과 투입 규모가 함께 증가하므로, "
+            "시간 축의 상승만으로는 규모 효과와 알고리즘·사후학습 개선을 분리할 수 없습니다."
+        )
+
+    scale_pairs = [
+        ("Training compute (FLOP)", reg_dir_flop),
+        ("Active Parameters", reg_dir_param),
+        ("Model size (parameters)", reg_dir_total),
+        ("Dataset size", reg_dir_data),
+    ]
+    if not show_reg:
+        f3_head = "회귀선 표시가 꺼져 있어 4대 규모 변수별 단일 OLS 비교가 비활성화 상태입니다."
+        f3_body = (
+            "사이드바에서 'OLS 회귀선 + 95% 신뢰구간'을 켜면 FLOP · Active Parameters · Model size · "
+            "Dataset size의 10배당 성능 변화량과 설명력(R²)을 한눈에 비교할 수 있습니다."
+        )
+    else:
+        ok_scales = [(lbl, r) for lbl, r in scale_pairs if r.get("ok")]
+        if ok_scales:
+            best_lbl, best_r = max(ok_scales, key=lambda kv: float(kv[1]["r2"]))
+            f3_head = (
+                f"4대 규모 축 중 {best_lbl}의 설명력이 가장 높습니다 "
+                f"(R²={best_r['r2']:.3f}, 10배당 {best_r['b1']:+.3f}, {format_p(best_r['p'])}, n={best_r['n']})."
+            )
+            scale_bits = [
+                f"{lbl.split(' (')[0]} R²={r['r2']:.3f}(n={r['n']})"
+                for lbl, r in ok_scales
+            ]
+            f3_body = (
+                f"유효 모형별 설명력은 {', '.join(scale_bits)} 순입니다. "
+                "규모 변수마다 비공개 결측 패턴이 달라 유효 표본 n이 다르므로, "
+                "단일 회귀 R² 비교 시 표본 크기 차이를 함께 고려해야 합니다."
+            )
+        else:
+            f3_head = f"현재 필터 조건에서 {bench_choice}에 대해 적합 가능한 단일 규모 회귀 모형이 없습니다."
+            f3_body = "사이드바의 기간 또는 Open/Closed 필터를 넓혀 유효 쌍 표본(n ≥ 4)을 확보해 주세요."
+
+    if not show_reg:
+        f4_head = "다중 회귀 분리 해석 및 LINE · HC3 가정 진단은 회귀선 활성화 시 산출됩니다."
+        f4_body = (
+            "이론적으로 C ≈ 6ND 관계가 있어 파라미터·데이터셋·FLOP을 동시에 투입하면 다중공선성이 커집니다. "
+            "회귀선을 켜면 Model A(2변수)와 Model B(3변수)의 VIF 및 HC3 강건 표준오차 결과를 확인할 수 있습니다."
+        )
+    else:
+        ma_ok = bool(reg_multi_2.get("ok"))
+        mb_ok = bool(reg_multi_3.get("ok"))
+        if ma_ok and mb_ok:
+            ma_vif = max(reg_multi_2["vifs"].values()) if reg_multi_2.get("vifs") else float("nan")
+            mb_vif = max(reg_multi_3["vifs"].values()) if reg_multi_3.get("vifs") else float("nan")
+            f4_head = (
+                f"Model A(2변수, Adj. R²={reg_multi_2['adj_r2']:.3f}, Max VIF={_fmt_vif(ma_vif)}) 대비 "
+                f"Model B(3변수)는 Max VIF={_fmt_vif(mb_vif)}입니다."
+            )
+        elif ma_ok:
+            ma_vif = max(reg_multi_2["vifs"].values()) if reg_multi_2.get("vifs") else float("nan")
+            f4_head = (
+                f"Model A(2변수)는 Adj. R²={reg_multi_2['adj_r2']:.3f}, Max VIF={_fmt_vif(ma_vif)}이며, "
+                f"Model B(3변수)는 교집합 표본 부족({reg_multi_3.get('reason', '표본 부족')})입니다."
+            )
+        else:
+            f4_head = (
+                f"현재 필터 조건에서는 다중 회귀 교집합 표본이 부족합니다 "
+                f"(Model A: {reg_multi_2.get('reason', '표본 부족')})."
+            )
+        if reg_dir_flop.get("ok"):
+            fl_line_s = _line_pass_summary(reg_dir_flop)
+            p_std = float(reg_dir_flop["p_std"])
+            p_hc3 = float(reg_dir_flop["p_hc3"])
+            ols_s = math.isfinite(p_std) and p_std < 0.05
+            hc3_s = math.isfinite(p_hc3) and p_hc3 < 0.05
+            if ols_s and hc3_s:
+                hc3_note = (
+                    f"FLOP 모형은 LINE 4대 가정 중 {fl_line_s} 통과로 가정 위반이 일부 있으나, "
+                    f"OLS({format_p(p_std)})·HC3({format_p(p_hc3)}) 모두 5% 유의성이 유지됩니다."
+                    if fl_line_s != "4 / 4"
+                    else f"FLOP 모형은 LINE 4대 가정 {fl_line_s} 통과이며 OLS({format_p(p_std)})·HC3({format_p(p_hc3)}) 모두 5% 유의성이 유지됩니다."
+                )
+            elif ols_s != hc3_s:
+                hc3_note = f"FLOP 모형은 LINE {fl_line_s}이며 OLS({format_p(p_std)})와 HC3({format_p(p_hc3)}) 판정이 달라 이분산 보정 확인이 필수입니다."
+            else:
+                hc3_note = f"FLOP 모형은 LINE {fl_line_s}이며 OLS({format_p(p_std)})·HC3({format_p(p_hc3)}) 모두 5% 기준 비유의입니다."
+        else:
+            hc3_note = "FLOP 단일 회귀 표본이 부족해 LINE · HC3 진단을 산출할 수 없습니다."
+        f4_body = (
+            f"{hc3_note} C ≈ 6ND 구조로 세 규모 변수를 동시 투입하면 계수 분산이 팽창하므로, "
+            "2변수 Model A와 단일 FLOP 모형을 분리해 해석하는 것이 안전합니다."
+        )
+
+    findings = [
+        {
+            "num": "01",
+            "title": "데이터 구조 · 비공개 결측 편향",
+            "tabs": "01 · 원자료 · 03 · Open/Closed",
+            "accent": T.DATA_CLOSED,
+            "headline": f1_head,
+            "body": f1_body,
+        },
+        {
+            "num": "02",
+            "title": "시간 축의 성능 · 연산량 동반 확장",
+            "tabs": "02 · 시간 추이",
+            "accent": T.DATA_OPEN,
+            "headline": f2_head,
+            "body": f2_body,
+        },
+        {
+            "num": "03",
+            "title": "4대 규모 축의 단일 스케일링 검증",
+            "tabs": "04 · 스케일링 법칙",
+            "accent": T.DATA_REG_LINE,
+            "headline": f3_head,
+            "body": f3_body,
+        },
+        {
+            "num": "04",
+            "title": "다중 회귀 분리 해석 · LINE/HC3 강건성",
+            "tabs": "05 · 다중 회귀 · 06 · 회귀 진단",
+            "accent": "#0F766E",
+            "headline": f4_head,
+            "body": f4_body,
+        },
+    ]
+
+    # ── 7-Model Quantitative Evidence Matrix ─────────────────────────────────
+    ev_rows: list[dict[str, Any]] = []
+    simple_specs = [
+        (f"Date → {bench_choice}", "02 · 시간 추이", reg_time_perf, "/ 년"),
+        (f"FLOP → {bench_choice}", "04 · 스케일링", reg_dir_flop, "/ 10x"),
+        (f"Active Params → {bench_choice}", "04 · 스케일링", reg_dir_param, "/ 10x"),
+        (f"Model size → {bench_choice}", "04 · 스케일링", reg_dir_total, "/ 10x"),
+        (f"Dataset size → {bench_choice}", "04 · 스케일링", reg_dir_data, "/ 10x"),
+    ]
+    for m_name, m_tab, r, unit in simple_specs:
+        if r.get("ok"):
+            ev_rows.append(
+                {
+                    "분석 모형": m_name,
+                    "근거 탭": m_tab,
+                    "n": int(r["n"]),
+                    "설명력": f"R² {r['r2']:.3f}",
+                    "핵심 효과": f"{r['b1']:+.3f} {unit}",
+                    "HC3 p / VIF": format_p_short(r.get("p_hc3")),
+                    "LINE": _line_pass_summary(r),
+                }
+            )
+        else:
+            ev_rows.append(
+                {
+                    "분석 모형": m_name,
+                    "근거 탭": m_tab,
+                    "n": int(r.get("n", 0)),
+                    "설명력": "-",
+                    "핵심 효과": str(r.get("reason", "표본 부족")),
+                    "HC3 p / VIF": "-",
+                    "LINE": "-",
+                }
+            )
+
+    multi_specs = [
+        (f"Model A (2변수) → {bench_choice}", "05 · 다중 회귀", reg_multi_2),
+        (f"Model B (3변수) → {bench_choice}", "05 · 다중 회귀", reg_multi_3),
+    ]
+    for m_name, m_tab, r in multi_specs:
+        if r.get("ok"):
+            mv = max(r["vifs"].values()) if r.get("vifs") else float("nan")
+            ev_rows.append(
+                {
+                    "분석 모형": m_name,
+                    "근거 탭": m_tab,
+                    "n": int(r["n"]),
+                    "설명력": f"Adj. {r['adj_r2']:.3f}",
+                    "핵심 효과": f"F={r['f_stat']:.2f}, {format_p_short(r['f_pval'])}",
+                    "HC3 p / VIF": f"VIF {_fmt_vif(mv)}",
+                    "LINE": _line_pass_summary(r),
+                }
+            )
+        else:
+            ev_rows.append(
+                {
+                    "분석 모형": m_name,
+                    "근거 탭": m_tab,
+                    "n": int(r.get("n", 0)),
+                    "설명력": "-",
+                    "핵심 효과": str(r.get("reason", "표본 부족")),
+                    "HC3 p / VIF": "-",
+                    "LINE": "-",
+                }
+            )
+
+    limit_rows = list(core_conclusions["rows"]) + [
+        (
+            "자유 탐색 확장",
+            "#0F766E",
+            "07 · 자유 탐색 탭에서 주 분석 외 13개 수치·날짜 변수(LMSys Elo · GPQA · MATH 등)의 "
+            "임의 X/Y · log10/선형 조합과 조합별 자동 결론 · LINE/HC3 강건성을 추가로 확인할 수 있습니다.",
+        ),
+    ]
+
+    return {
+        "pill_bg": pill_bg,
+        "pill_fg": pill_fg,
+        "stripe_clr": stripe_clr,
+        "kpi_chips": kpi_chips,
+        "findings": findings,
+        "evidence_df": pd.DataFrame(ev_rows),
+        "limit_rows": limit_rows,
+    }
 
 
 SB_COL_ALL_LABEL = "전체 보기"
@@ -2172,29 +2716,14 @@ def main() -> None:
         verdict_accent=core_conclusions["verdict_accent"],
     )
 
-    top_conclusion_rows = list(core_conclusions["rows"]) + [
-        (
-            "상세 근거 위치",
-            "#0F766E",
-            "04 · 스케일링 법칙(규모 축별 단일 OLS) · 05 · 다중 회귀(Model A/B · VIF) · "
-            "06 · 회귀 진단(LINE · HC3 · 결론 원문) · 07 · 자유 탐색(임의 X/Y 조합별 자동 결론).",
-        )
-    ]
-    with st.container(key="top_conclusion_box"):
-        with st.expander(
-            "핵심 결론 및 해석의 한계 전체 보기 · 근거 탭 안내 (어느 탭에서나 확인 가능)",
-            expanded=False,
-        ):
-            _render_conclusion_table(top_conclusion_rows)
-
     scale_label_to_key = {
         SCALE_META[k]["raw_col"]: k
         for k in ["log10_flop", "log10_params", "log10_total_params", "log10_dataset"]
     }
     scale_options = list(scale_label_to_key.keys())
 
-    # ── 7-Tab Presentation Structure (Frozen Tabs 01–06 + Tab 07 Free Explorer) ─
-    tab_raw, tab1, tab2, tab3, tab4, tab5, tab_explore = st.tabs(
+    # ── 8-Tab Presentation Structure (Frozen Tabs 01–06 + Tab 07 Explorer + Tab 08 Conclusions) ─
+    tab_raw, tab1, tab2, tab3, tab4, tab5, tab_explore, tab_conclusion = st.tabs(
         [
             "01 · 원자료",
             "02 · 시간 추이",
@@ -2203,6 +2732,7 @@ def main() -> None:
             "05 · 다중 회귀",
             "06 · 회귀 진단",
             "07 · 자유 탐색",
+            "08 · 핵심 결론",
         ]
     )
 
@@ -3543,6 +4073,102 @@ def main() -> None:
                 f"<tbody>{c7_html}</tbody>"
                 "</table>",
                 unsafe_allow_html=True,
+            )
+
+    # ── TAB 8: Dedicated Executive Conclusions & Evidence Synthesis ──────────
+    with tab_conclusion:
+        tab8 = _build_tab8_synthesis(
+            view=view,
+            bench_choice=bench_choice,
+            yr_span_txt=yr_span_txt,
+            open_n=open_n,
+            closed_n=closed_n,
+            show_reg=show_reg,
+            core_conclusions=core_conclusions,
+            reg_time_perf=reg_time_perf,
+            reg_time_flop=reg_time_flop,
+            reg_dir_flop=reg_dir_flop,
+            reg_dir_param=reg_dir_param,
+            reg_dir_total=reg_dir_total,
+            reg_dir_data=reg_dir_data,
+            reg_multi_2=reg_multi_2,
+            reg_multi_3=reg_multi_3,
+        )
+
+        concl_note = (
+            f"※ 현재 사이드바 필터(기간 {yr_span_txt} · 벤치마크 {bench_choice} · "
+            f"Open {open_n}종 / Closed {closed_n}종 · "
+            f"{'HC3 강건 표준오차' if (show_reg and use_hc3) else '기본 OLS' if show_reg else '회귀선 꺼짐'}) 기준으로 "
+            "01~06번 탭의 실증 결과와 해석의 한계를 종합했습니다."
+        )
+        st.markdown(
+            f"<div class='y-axis-note'>{html.escape(concl_note, quote=True)}</div>",
+            unsafe_allow_html=True,
+        )
+
+        # 1) Final Research Question Verdict Card + 4 KPI Chips
+        with st.container(border=True, key="card_sec8_verdict"):
+            chips_html = "".join(
+                f"<div class='conclusion-kpi-chip' style='--chip-accent:{html.escape(ch['accent'], quote=True)};'>"
+                f"<div class='conclusion-kpi-label'>{html.escape(ch['label'])}</div>"
+                f"<div class='conclusion-kpi-val'>{html.escape(ch['value'])}</div>"
+                f"<div class='conclusion-kpi-sub'>{html.escape(ch['sub'])}</div>"
+                f"</div>"
+                for ch in tab8["kpi_chips"]
+            )
+            st.markdown(
+                f"<div class='conclusion-verdict-head'>"
+                f"<span class='conclusion-kicker'>EXECUTIVE CONCLUSION · {html.escape(yr_span_txt)} · {html.escape(bench_choice)}</span>"
+                f"<span class='conclusion-status-pill' style='background:{tab8['pill_bg']};color:{tab8['pill_fg']};'>"
+                f"{html.escape(core_conclusions['verdict_badge'])}</span>"
+                f"</div>"
+                f"<div class='conclusion-question'>Q. 스케일링 법칙은 실제 AI 모델({html.escape(yr_span_txt)})에서도 성립했는가?</div>"
+                f"<div class='conclusion-verdict-body' style='--verdict-stripe:{tab8['stripe_clr']};'>"
+                f"{html.escape(core_conclusions['verdict_text'])}</div>"
+                f"<div class='conclusion-kpi-grid'>{chips_html}</div>",
+                unsafe_allow_html=True,
+            )
+
+        # 2) 4 Core Empirical Findings (2x2 Grid linked to Tabs 01-06)
+        with st.container(border=True, key="card_sec8_findings"):
+            st.markdown("<div class='panel-title'>4대 핵심 실증 발견</div>", unsafe_allow_html=True)
+            findings_html = "".join(
+                f"<div class='conclusion-finding-card' style='--finding-accent:{html.escape(item['accent'], quote=True)};'>"
+                f"<div class='conclusion-finding-top'>"
+                f"<span class='conclusion-finding-title'>{html.escape(item['num'])} · {html.escape(item['title'])}</span>"
+                f"<span class='conclusion-finding-tab'>{html.escape(item['tabs'])}</span>"
+                f"</div>"
+                f"<div class='conclusion-finding-lead'>{html.escape(item['headline'])}</div>"
+                f"<div class='conclusion-finding-body'>{html.escape(item['body'])}</div>"
+                f"</div>"
+                for item in tab8["findings"]
+            )
+            st.markdown(
+                f"<div class='conclusion-findings-grid'>{findings_html}</div>",
+                unsafe_allow_html=True,
+            )
+
+        # 3) 7-Model Quantitative Evidence Comparison Table
+        with st.container(border=True, key="card_sec8_evidence"):
+            st.markdown("<div class='panel-title'>핵심 모형 정량 근거 일람</div>", unsafe_allow_html=True)
+            if show_reg:
+                ev_styled = _style_derived_table(
+                    tab8["evidence_df"],
+                    fmt_map=None,
+                    warn_col="HC3 p / VIF",
+                    warn_predicate=lambda v: "(!)" in str(v),
+                    ok_predicate=lambda v: isinstance(v, str) and v.startswith("VIF ") and "(!)" not in v,
+                )
+                st.dataframe(ev_styled, width="stretch", height="content", hide_index=True)
+            else:
+                st.info("사이드바에서 'OLS 회귀선 + 95% 신뢰구간'을 켜면 7개 핵심 회귀 모형의 정량 비교표가 표시됩니다.")
+
+        # 4) Research Limitations & Tab Cross-Reference
+        with st.container(border=True, key="card_sec8_limits"):
+            st.markdown("<div class='panel-title'>해석의 한계 및 근거 탭 안내</div>", unsafe_allow_html=True)
+            _render_conclusion_table(
+                tab8["limit_rows"],
+                header_desc="데이터 근거 및 해석의 한계",
             )
 
     # ── Bottom-Only Data Source Link & Aggregation Standard ──────────────────
