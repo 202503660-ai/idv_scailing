@@ -1,5 +1,7 @@
 # 스케일링 법칙은 실제 AI 모델에서도 성립했는가? (2019–2024)
 
+**라이브 대시보드:** [https://idvscailing.streamlit.app/](https://idvscailing.streamlit.app/)
+
 2026학년도 2학기 한국외국어대학교 산업데이터시각화 개인 프로젝트 Streamlit 대시보드입니다.  
 **Epoch AI** 공개 벤치마크 데이터(`benchmarks_with_model_accessibility.csv`)를 기반으로, 실제 공개·비공개 AI 모델의 시간 추이·접근성(Open/Closed) 분포·스케일링 법칙(단일/다중 회귀)·회귀 가정 진단(LINE·HC3)을 인터랙티브 차트로 검증합니다.
 

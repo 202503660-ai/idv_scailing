@@ -1,4 +1,4 @@
-"""Pure-Plotly chart builders for the Unified Flagship Edition (:8513).
+"""Pure-Plotly chart builders for the Scaling Law Verification Dashboard (2019–2024).
 
 Uses raw Epoch AI CSV columns and raw values verbatim with official Meta Astryx
 `tokens-data` colorblind-safe categorical colors (#0171E3 Open circle vs
@@ -1133,45 +1133,58 @@ def build_open_closed_pie_chart(df: pd.DataFrame) -> go.Figure:
 
 
 # ── Tab 1 (01 · 원자료): Dataset Column Hierarchy Sunburst & Coverage Charts ──
+SUNBURST_ROOT_BG = "#E8EEF5"        # crisp alabaster-slate hub (16.1:1 vs #0A1317)
+SUNBURST_MISSING_COLOR = "#D4DDE7"  # neutral slate mist for NaN slices (13.7:1 vs #0A1317)
+
 RAW_COLUMN_GROUPS: list[dict[str, str]] = [
     {
         "key": "meta",
         "label": "기본 · 메타",
         "wheel_label": "기본·메타",
-        "color": T.DATA_REG_LINE,   # #02165E (16.2:1 white text)
-        "tint": "#DBE4F6",          # soft navy tint (14:1+ dark text)
+        "color": T.DATA_REG_LINE,   # #02165E (16.4:1 white text)
+        "tint": "#DBE4F6",
+        "tint_lo": "#F0F3FA",       # 0% coverage wash (16.9:1 dark ink)
+        "tint_hi": "#7D9AE0",       # 100% coverage tone (6.77:1 dark ink)
         "criteria": "모델 식별·출시 시점·접근성 그룹·신뢰 플래그 (결측 0%, 100% 완비)",
     },
     {
         "key": "scale",
         "label": "규모 변수 (X)",
         "wheel_label": "규모 (X)",
-        "color": T.DATA_OPEN,       # #0171E3 (4.59:1 white text)
-        "tint": "#D6EAFF",          # soft blue tint
+        "color": "#4338CA",         # royal indigo (7.9:1 white text; distinct from Open #0171E3)
+        "tint": "#E0E4FF",
+        "tint_lo": "#F2F3FF",       # 0% coverage wash (17.0:1 dark ink)
+        "tint_hi": "#8792F5",       # 100% coverage tone (6.67:1 dark ink)
         "criteria": "스케일링 법칙 투입 자원(연산량 C · 파라미터 N · 데이터 D) 수치형 독립변수",
     },
     {
         "key": "bench_used",
         "label": "채택 벤치마크 (Y)",
         "wheel_label": "채택 Y",
-        "color": "#0F766E",         # deep teal (5.4:1 white text)
-        "tint": "#CCFBF1",          # soft mint tint
+        "color": "#0F766E",         # deep teal (5.47:1 white text)
+        "tint": "#CCFBF1",
+        "tint_lo": "#EAFBF8",       # 0% coverage wash (17.6:1 dark ink)
+        "tint_hi": "#4FC2B6",       # 100% coverage tone (8.69:1 dark ink)
         "criteria": "전체 모델 기준 유효 관측률 50% 이상을 충족해 회귀 종속변수로 채택",
     },
     {
         "key": "bench_unused",
         "label": "미채택 벤치마크",
         "wheel_label": "미채택<br>벤치마크",
-        "color": "#B84D00",         # deep burnt orange (5.3:1 white text)
-        "tint": "#FFE6CF",          # soft peach tint
+        "color": "#B84D00",         # deep burnt orange (5.12:1 white text)
+        "tint": "#FFE6CF",
+        "tint_lo": "#FEF3E8",       # 0% coverage wash (17.2:1 dark ink)
+        "tint_hi": "#EE8F42",       # 100% coverage tone (7.73:1 dark ink)
         "criteria": "전체 모델 기준 유효 관측률 50% 미만으로 회귀 종속변수에서 제외",
     },
     {
         "key": "notes",
         "label": "메모 · 주석",
         "wheel_label": "메모·주석",
-        "color": "#475569",         # cool slate (7.5:1 white text)
-        "tint": "#E2E8F0",          # soft slate tint
+        "color": "#475569",         # cool slate (7.58:1 white text)
+        "tint": "#E2E8F0",
+        "tint_lo": "#F1F4F8",       # 0% coverage wash (17.0:1 dark ink)
+        "tint_hi": "#899EB6",       # 100% coverage tone (6.82:1 dark ink)
         "criteria": "수치 변수가 아닌 출처·평가 조건·추정 근거·신뢰구간 텍스트 주석 열",
     },
 ]
@@ -1366,15 +1379,50 @@ def _col_valid_mask(df: pd.DataFrame, col: str) -> pd.Series:
     return ser.notna() & ser.astype(str).str.strip().ne("")
 
 
+def _srgb_to_linear(channel: int) -> float:
+    c = channel / 255.0
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def _relative_luminance(hex_color: str) -> float:
+    h = hex_color.lstrip("#")
+    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    return 0.2126 * _srgb_to_linear(r) + 0.7152 * _srgb_to_linear(g) + 0.0722 * _srgb_to_linear(b)
+
+
+def _wcag_contrast_ratio(hex_a: str, hex_b: str) -> float:
+    la, lb = _relative_luminance(hex_a), _relative_luminance(hex_b)
+    hi, lo = max(la, lb), min(la, lb)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def _contrast_ink(bg_hex: str) -> str:
+    """Return WCAG-optimal ink (#FFFFFF or #0A1317) for a given solid hex background."""
+    cr_white = _wcag_contrast_ratio(bg_hex, T.COLOR_ON_DARK)
+    cr_dark = _wcag_contrast_ratio(bg_hex, T.COLOR_TEXT_PRIMARY)
+    return T.COLOR_ON_DARK if cr_white >= cr_dark else T.COLOR_TEXT_PRIMARY
+
+
+def _coverage_tint(tint_lo: str, tint_hi: str, pct_valid: float) -> str:
+    """Interpolate a perceptually smooth tonal shade within a role hue by coverage % (0~100)."""
+    ratio = max(0.0, min(1.0, pct_valid / 100.0))
+    t = ratio ** 0.78
+    h1, h2 = tint_lo.lstrip("#"), tint_hi.lstrip("#")
+    rgb = [
+        round(int(h1[i : i + 2], 16) + (int(h2[i : i + 2], 16) - int(h1[i : i + 2], 16)) * t)
+        for i in (0, 2, 4)
+    ]
+    return "#{:02X}{:02X}{:02X}".format(*rgb)
+
+
 def build_dataset_column_sunburst(df: pd.DataFrame, raw_cols: list[str]) -> go.Figure:
     """Interactive 3-ring Dataset Column Wheel (Role 5 groups -> 24 columns -> Open/Closed/Missing on click)."""
     total_n = len(df)
     if total_n == 0 or not raw_cols:
         fig = go.Figure()
-        _base_layout(fig, height=480, margin=dict(l=8, r=8, t=12, b=12), show_legend=False)
+        _base_layout(fig, height=485, margin=dict(l=8, r=8, t=12, b=12), show_legend=False)
         return fig
 
-    group_lookup = {g["key"]: g for g in RAW_COLUMN_GROUPS}
     cols_by_group: dict[str, list[str]] = {g["key"]: [] for g in RAW_COLUMN_GROUPS}
     for col in raw_cols:
         gkey = RAW_COLUMN_META.get(col, {}).get("group", "notes")
@@ -1384,17 +1432,29 @@ def build_dataset_column_sunburst(df: pd.DataFrame, raw_cols: list[str]) -> go.F
     is_closed = df["_access"] == "Closed"
     n_open_all = int(is_open.sum())
     n_closed_all = int(is_closed.sum())
+    open_share = 100.0 * n_open_all / total_n
+    closed_share = 100.0 * n_closed_all / total_n
+
+    col_masks = {col: _col_valid_mask(df, col) for col in raw_cols}
+    overall_valid_cells = sum(int(col_masks[c].sum()) for c in raw_cols)
+    overall_cov_pct = 100.0 * overall_valid_cells / (total_n * len(raw_cols))
 
     ids: list[str] = ["root"]
-    labels: list[str] = [f"원자료<br>{len(raw_cols)}컬럼"]
+    labels: list[str] = [
+        f"<b>원자료</b><br>{len(raw_cols)}컬럼 · n={total_n}"
+        f"<br><span style='font-size:10px;color:{T.COLOR_TEXT_SECONDARY}'>클릭하여 확대</span>"
+    ]
     parents: list[str] = [""]
     values: list[int] = [total_n * len(raw_cols)]
-    colors: list[str] = [T.COLOR_BG_BODY]
+    colors: list[str] = [SUNBURST_ROOT_BG]
+    text_colors: list[str] = [_contrast_ink(SUNBURST_ROOT_BG)]
+    text_sizes: list[float] = [13.5]
     hover_texts: list[str] = [
         f"<b>benchmarks_with_model_accessibility.csv</b><br>"
-        f"총 컬럼: <b>{len(raw_cols)}개</b> · 현재 필터 모델: <b>{total_n}종</b><br>"
-        f"Open {n_open_all}종 · Closed {n_closed_all}종<br>"
-        f"조각을 클릭하면 하위 구성(Open / Closed / 결측)으로 확대됩니다."
+        f"총 컬럼: <b>{len(raw_cols)}개</b> (5개 역할) · 현재 필터 모델: <b>{total_n}종</b><br>"
+        f"접근성: Open {n_open_all}종 ({open_share:.1f}%) · Closed {n_closed_all}종 ({closed_share:.1f}%)<br>"
+        f"전체 셀 유효 관측률: <b>{overall_cov_pct:.1f}%</b><br>"
+        f"<i>조각 클릭 시 하위 확대 · 중앙 원 클릭 시 상위 복귀</i>"
     ]
 
     for g in RAW_COLUMN_GROUPS:
@@ -1403,22 +1463,28 @@ def build_dataset_column_sunburst(df: pd.DataFrame, raw_cols: list[str]) -> go.F
         if not gcols:
             continue
         # Sort columns within each group by valid count descending for neat visual rhythm
-        gcols_sorted = sorted(gcols, key=lambda c: (-int(_col_valid_mask(df, c).sum()), c))
+        gcols_sorted = sorted(gcols, key=lambda c: (-int(col_masks[c].sum()), c))
         gid = f"grp::{gkey}"
-        avg_cov = float(np.mean([_col_valid_mask(df, c).mean() * 100.0 for c in gcols_sorted]))
+        cov_list = [100.0 * float(col_masks[c].mean()) for c in gcols_sorted]
+        avg_cov = float(np.mean(cov_list))
+        min_cov = float(np.min(cov_list))
+        max_cov = float(np.max(cov_list))
 
         ids.append(gid)
         wheel_lbl = g.get("wheel_label", g["label"])
-        labels.append(f"{wheel_lbl}<br>({len(gcols_sorted)})")
+        labels.append(f"<b>{wheel_lbl}</b><br>({len(gcols_sorted)})")
         parents.append("root")
         values.append(total_n * len(gcols_sorted))
         colors.append(g["color"])
+        text_colors.append(_contrast_ink(g["color"]))
+        text_sizes.append(12.5)
+        cov_span = f"{min_cov:.0f}~{max_cov:.0f}%" if abs(max_cov - min_cov) >= 0.5 else f"{avg_cov:.0f}%"
         hover_texts.append(
-            f"<b>{g['label']}</b> ({len(gcols_sorted)}개 컬럼)<br>"
+            f"<b>{g['label']}</b> · {len(gcols_sorted)}개 컬럼<br>"
             f"분류 기준: {g['criteria']}<br>"
-            f"그룹 평균 유효율: <b>{avg_cov:.1f}%</b><br>"
+            f"그룹 평균 유효율: <b>{avg_cov:.1f}%</b> (범위 {cov_span})<br>"
             f"포함 컬럼: {', '.join(gcols_sorted)}<br>"
-            f"<i>클릭 시 그룹 확대</i>"
+            f"<i>클릭 시 그룹 확대 · 확대 후 중앙 원 클릭 시 전체 복귀</i>"
         )
 
         for col in gcols_sorted:
@@ -1426,50 +1492,65 @@ def build_dataset_column_sunburst(df: pd.DataFrame, raw_cols: list[str]) -> go.F
                 col,
                 {"short": col, "dtype": "기타", "usage": "참고", "desc": col},
             )
-            valid_mask = _col_valid_mask(df, col)
+            valid_mask = col_masks[col]
             n_valid = int(valid_mask.sum())
             pct_valid = 100.0 * n_valid / total_n
             n_open_v = int((valid_mask & is_open).sum())
             n_closed_v = int((valid_mask & is_closed).sum())
             n_missing = total_n - n_valid
+            pct_missing = 100.0 * n_missing / total_n
             open_rate = (100.0 * n_open_v / n_open_all) if n_open_all else 0.0
             closed_rate = (100.0 * n_closed_v / n_closed_all) if n_closed_all else 0.0
 
+            col_bg = _coverage_tint(g["tint_lo"], g["tint_hi"], pct_valid)
             cid = f"col::{col}"
             ids.append(cid)
-            labels.append(f"{meta['short']} {pct_valid:.0f}%")
+            labels.append(f"<b>{meta['short']}</b><br>{pct_valid:.0f}%")
             parents.append(gid)
             values.append(total_n)
-            colors.append(g["tint"])
+            colors.append(col_bg)
+            text_colors.append(_contrast_ink(col_bg))
+            text_sizes.append(10.0)
             hover_texts.append(
-                f"<b>{col}</b> ({meta['dtype']})<br>"
+                f"<b>{col}</b> · {meta['dtype']}<br>"
                 f"역할: {g['label']} · {meta['usage']}<br>"
                 f"설명: {meta['desc']}<br>"
-                f"유효 표본: <b>{n_valid}/{total_n}개 ({pct_valid:.1f}%)</b> · 결측 {n_missing}개<br>"
-                f"Open 공개율: {open_rate:.1f}% ({n_open_v}/{n_open_all}) · "
-                f"Closed 공개율: {closed_rate:.1f}% ({n_closed_v}/{n_closed_all})<br>"
-                f"<i>클릭 시 Open / Closed / 결측 비율 확대</i>"
+                f"유효 표본: <b>{n_valid}/{total_n}종 ({pct_valid:.1f}%)</b> · 결측 {n_missing}종 ({pct_missing:.1f}%)<br>"
+                f"Open 공개율: <b>{open_rate:.1f}%</b> ({n_open_v}/{n_open_all}) · "
+                f"Closed 공개율: <b>{closed_rate:.1f}%</b> ({n_closed_v}/{n_closed_all})<br>"
+                f"<i>클릭 시 Open / Closed / 결측 확대 · 중앙 원 클릭 시 상위 복귀</i>"
             )
 
             leaf_items = [
                 ("open", "Open 유효", n_open_v, T.DATA_OPEN),
                 ("closed", "Closed 유효", n_closed_v, T.DATA_CLOSED),
-                ("missing", "결측 (NaN)", n_missing, "#CBD5E1"),
+                ("missing", "결측 (NaN)", n_missing, SUNBURST_MISSING_COLOR),
             ]
             for lkey, llabel, lcnt, lcolor in leaf_items:
                 if lcnt <= 0:
                     continue
                 lpct = 100.0 * lcnt / total_n
+                if lkey == "open":
+                    sub_detail = f"Open 내 공개율 <b>{open_rate:.1f}%</b> ({n_open_v}/{n_open_all})"
+                elif lkey == "closed":
+                    sub_detail = f"Closed 내 공개율 <b>{closed_rate:.1f}%</b> ({n_closed_v}/{n_closed_all})"
+                else:
+                    sub_detail = f"전체 중 결측 비중 <b>{pct_missing:.1f}%</b>"
                 ids.append(f"leaf::{col}::{lkey}")
-                labels.append(f"{llabel}<br>{lcnt} ({lpct:.0f}%)")
+                labels.append(f"<b>{llabel}</b><br>{lcnt} ({lpct:.0f}%)")
                 parents.append(cid)
                 values.append(lcnt)
                 colors.append(lcolor)
+                text_colors.append(_contrast_ink(lcolor))
+                text_sizes.append(10.5)
                 hover_texts.append(
                     f"<b>{col} · {llabel}</b><br>"
-                    f"모델 수: <b>{lcnt}/{total_n}개 ({lpct:.1f}%)</b>"
+                    f"역할: {g['label']} · {meta['usage']}<br>"
+                    f"모델 수: <b>{lcnt}/{total_n}종 ({lpct:.1f}%)</b> · {sub_detail}<br>"
+                    f"<i>중앙 원 클릭 시 상위 단계로 복귀</i>"
                 )
 
+    font_spec = dict(family=FONT_FAMILY, size=text_sizes, color=text_colors)
     fig = go.Figure(
         go.Sunburst(
             ids=ids,
@@ -1479,17 +1560,20 @@ def build_dataset_column_sunburst(df: pd.DataFrame, raw_cols: list[str]) -> go.F
             branchvalues="total",
             maxdepth=3,
             sort=False,
-            leaf=dict(opacity=0.95),
-            insidetextorientation="radial",
+            root=dict(color=SUNBURST_ROOT_BG),
+            leaf=dict(opacity=1.0),
+            insidetextorientation="auto",
             textinfo="label",
-            textfont=dict(family=FONT_FAMILY, size=10.5),
-            marker=dict(colors=colors, line=dict(color=T.COLOR_BG_CARD, width=1.5)),
+            textfont=font_spec,
+            insidetextfont=font_spec,
+            outsidetextfont=font_spec,
+            marker=dict(colors=colors, line=dict(color=T.COLOR_BG_CARD, width=1.8)),
             hovertext=hover_texts,
             hovertemplate="%{hovertext}<extra></extra>",
         )
     )
-    _base_layout(fig, height=470, margin=dict(l=4, r=4, t=6, b=6), show_legend=False)
-    fig.update_layout(uniformtext=dict(minsize=6.5, mode="hide"))
+    _base_layout(fig, height=485, margin=dict(l=2, r=2, t=4, b=4), show_legend=False)
+    fig.update_layout(transition=dict(duration=320, easing="cubic-in-out"))
     return fig
 
 

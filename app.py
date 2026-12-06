@@ -24,6 +24,7 @@ import astryx_tokens as T
 from charts import (
     RAW_COLUMN_GROUPS,
     RAW_COLUMN_META,
+    SUNBURST_MISSING_COLOR,
     _fmt_scale_value,
     build_dataset_column_sunburst,
     build_dataset_coverage_bar,
@@ -358,6 +359,18 @@ st.html(
         width: 100% !important;
         max-width: 100% !important;
     }}
+    div[data-testid="stPlotlyChart"] .js-plotly-plot {{
+        display: block !important;
+    }}
+    div[class*="st-key-card_"] div[data-testid="stElementContainer"] {{
+        min-width: 0 !important;
+        max-width: 100% !important;
+    }}
+    div.st-key-sunburst_wheel_chart,
+    div.st-key-sunburst_wheel_chart > div,
+    div.st-key-sunburst_wheel_chart div[data-testid="stPlotlyChart"] {{
+        height: 485px;
+    }}
     @media (max-width: 1180px) {{
         div[data-testid="stTabs"] div[data-testid="stHorizontalBlock"] {{
             flex-wrap: wrap !important;
@@ -419,8 +432,8 @@ st.html(
         display: flex;
         flex-direction: column;
         gap: 0.30rem;
-        padding: 0.48rem 0.68rem;
-        margin: 0.25rem 0 0.35rem 0;
+        padding: 0.50rem 0.70rem;
+        margin: 0.25rem 0 0.30rem 0;
         background: var(--color-bg-body);
         border: 1px solid var(--color-border);
         border-radius: var(--radius-element);
@@ -429,17 +442,26 @@ st.html(
     }}
     .sunburst-legend-row {{
         display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.35rem 0.75rem;
+        align-items: flex-start;
+        gap: 0.48rem;
     }}
     .sunburst-legend-tag {{
         font-family: var(--font-family-code);
         font-size: 0.68rem;
         font-weight: 700;
         color: var(--color-text-muted);
-        min-width: 78px;
+        width: 86px;
         flex-shrink: 0;
+        line-height: 1.55;
+    }}
+    .sunburst-legend-items {{
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.24rem 0.72rem;
+        flex: 1 1 0;
+        min-width: 0;
+        line-height: 1.45;
     }}
     .sunburst-legend-item {{
         display: inline-flex;
@@ -455,6 +477,42 @@ st.html(
         border-radius: 3px;
         display: inline-block;
         flex-shrink: 0;
+    }}
+    .sunburst-ramp-wrap {{
+        display: inline-flex;
+        align-items: center;
+        gap: 0.38rem;
+        font-family: var(--font-family-code);
+        font-size: 0.70rem;
+        color: var(--color-text-primary);
+        white-space: nowrap;
+    }}
+    .sunburst-ramp-bar {{
+        width: 68px;
+        height: 9px;
+        border-radius: var(--radius-full);
+        border: 1px solid var(--color-border-emphasized);
+        background: linear-gradient(90deg, #F2F3FF 0%, #BBC1FA 45%, #8792F5 100%);
+        display: inline-block;
+        flex-shrink: 0;
+    }}
+    .sunburst-hint {{
+        font-size: 0.71rem;
+        color: var(--color-text-secondary);
+        white-space: nowrap;
+    }}
+    @media (max-width: 480px) {{
+        .sunburst-legend-row {{
+            flex-direction: column;
+            gap: 0.16rem;
+        }}
+        .sunburst-legend-tag {{
+            width: auto;
+            line-height: 1.3;
+        }}
+        .sunburst-hint {{
+            white-space: normal;
+        }}
     }}
     div[class*="st-key-card_"] div[data-testid="stExpander"] > details {{
         background: var(--color-bg-body);
@@ -706,6 +764,13 @@ st.html(
         }}
         div[class*="st-key-card_"] {{
             padding: var(--spacing-3) var(--spacing-3) !important;
+        }}
+        div.st-key-sunburst_wheel_chart,
+        div.st-key-sunburst_wheel_chart > div,
+        div.st-key-sunburst_wheel_chart div[data-testid="stPlotlyChart"] {{
+            height: clamp(324px, calc(100vw - 44px), 420px) !important;
+            min-height: 0 !important;
+            max-height: clamp(324px, calc(100vw - 44px), 420px) !important;
         }}
     }}
 
@@ -1111,8 +1176,8 @@ def main() -> None:
     # ── TAB 1 (NEW): Raw Dataset Column Sunburst, Coverage & Raw CSV Table ───
     with tab_raw:
         raw_note = (
-            "※ 24개 원자료 컬럼을 5개 역할로 분류했습니다. "
-            "휠 조각을 클릭하면 해당 컬럼의 Open / Closed / 결측 비율로 확대됩니다."
+            "※ 24개 원자료 컬럼을 5개 역할로 분류하고 바깥 링 색 농도로 유효 관측률(0~100%)을 표시했습니다. "
+            "조각을 클릭하면 확대되며 중앙 원을 클릭하면 상위 단계로 복귀합니다."
         )
         st.markdown(
             f"<div class='y-axis-note'>{html.escape(raw_note, quote=True)}</div>",
@@ -1161,7 +1226,7 @@ def main() -> None:
                     drill_items = [
                         ("Open 유효", T.DATA_OPEN),
                         ("Closed 유효", T.DATA_CLOSED),
-                        ("결측 (NaN)", "#CBD5E1"),
+                        ("결측 (NaN)", SUNBURST_MISSING_COLOR),
                     ]
                     drill_items_html = "".join(
                         f"<span class='sunburst-legend-item'>"
@@ -1172,20 +1237,40 @@ def main() -> None:
                     st.markdown(
                         f"<div class='sunburst-legend'>"
                         f"<div class='sunburst-legend-row'>"
-                        f"<span class='sunburst-legend-tag'>역할 (안쪽 링)</span>{role_items_html}"
+                        f"<span class='sunburst-legend-tag'>역할 · 안쪽 링</span>"
+                        f"<div class='sunburst-legend-items'>{role_items_html}</div>"
                         f"</div>"
                         f"<div class='sunburst-legend-row'>"
-                        f"<span class='sunburst-legend-tag'>클릭 확대</span>{drill_items_html}"
+                        f"<span class='sunburst-legend-tag'>농도 · 바깥 링</span>"
+                        f"<div class='sunburst-legend-items'>"
+                        f"<span class='sunburst-ramp-wrap'><span>0%</span>"
+                        f"<span class='sunburst-ramp-bar'></span><span>100%</span></span>"
+                        f"<span class='sunburst-hint'>색이 진할수록 유효 관측률 높음</span>"
+                        f"</div>"
+                        f"</div>"
+                        f"<div class='sunburst-legend-row'>"
+                        f"<span class='sunburst-legend-tag'>클릭 확대</span>"
+                        f"<div class='sunburst-legend-items'>{drill_items_html}"
+                        f"<span class='sunburst-hint'>· 중앙 원 클릭 시 상위 복귀</span>"
+                        f"</div>"
                         f"</div>"
                         f"</div>",
                         unsafe_allow_html=True,
                     )
                     fig_raw = build_dataset_column_sunburst(view, raw_cols)
+                    st.plotly_chart(
+                        fig_raw,
+                        width="stretch",
+                        theme=None,
+                        config=PLOTLY_CONFIG,
+                        key="sunburst_wheel_chart",
+                    )
                 elif raw_view_choice == raw_view_opts[1]:
                     fig_raw = build_dataset_coverage_bar(view, raw_cols)
+                    st.plotly_chart(fig_raw, width="stretch", theme=None, config=PLOTLY_CONFIG)
                 else:
                     fig_raw = build_open_closed_coverage_bar(view)
-                st.plotly_chart(fig_raw, width="stretch", theme=None, config=PLOTLY_CONFIG)
+                    st.plotly_chart(fig_raw, width="stretch", theme=None, config=PLOTLY_CONFIG)
                 if raw_view_choice == raw_view_opts[0]:
                     with st.expander("컬럼 유형 분류 기준 보기 (5개 역할 · 24개 컬럼)", expanded=False):
                         total_v = max(len(view), 1)
