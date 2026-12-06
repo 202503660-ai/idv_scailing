@@ -1156,7 +1156,7 @@ RAW_COLUMN_GROUPS: list[dict[str, str]] = [
         "wheel_label": "채택 Y",
         "color": "#0F766E",         # deep teal (5.4:1 white text)
         "tint": "#CCFBF1",          # soft mint tint
-        "criteria": "성능 지표 중 유효 관측률 50% 이상을 충족해 회귀 종속변수로 채택",
+        "criteria": "전체 모델 기준 유효 관측률 50% 이상을 충족해 회귀 종속변수로 채택",
     },
     {
         "key": "bench_unused",
@@ -1164,7 +1164,7 @@ RAW_COLUMN_GROUPS: list[dict[str, str]] = [
         "wheel_label": "미채택<br>벤치마크",
         "color": "#B84D00",         # deep burnt orange (5.3:1 white text)
         "tint": "#FFE6CF",          # soft peach tint
-        "criteria": "성능 지표이나 유효 관측률 50% 미만으로 규모 축 교차 시 표본 부족",
+        "criteria": "전체 모델 기준 유효 관측률 50% 미만으로 회귀 종속변수에서 제외",
     },
     {
         "key": "notes",

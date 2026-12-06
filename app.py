@@ -1231,7 +1231,7 @@ def main() -> None:
                         st.markdown(
                             "<div class='col-guide-intro'>"
                             "원본 24개 컬럼을 <strong>① 회귀분석에서의 통계적 역할</strong>(메타 · 규모 X · 벤치마크 Y · 텍스트 주석)으로 분류하고, "
-                            "벤치마크 8종은 <strong>② 유효 관측률 50% 기준</strong>으로 채택(MMLU·BBH)과 미채택(GPQA·Elo·SEAL·HELM)으로 구분했습니다."
+                            "벤치마크 8종은 <strong>② 전체 모델 기준 유효 관측률 50%</strong>로 채택(MMLU·BBH)과 미채택(GPQA·Elo·SEAL·HELM)으로 구분했습니다."
                             "</div>"
                             "<table class='col-guide-table'>"
                             "<thead><tr><th>컬럼 유형</th><th>개수</th><th>분류 기준</th><th>포함 컬럼 (현재 유효율)</th></tr></thead>"
@@ -1298,6 +1298,12 @@ def main() -> None:
                     n_b_multi = int(
                         view[["log10_flop", "log10_params", "log10_dataset", "BBH"]].dropna().shape[0]
                     )
+                    unused_benchmarks = [
+                        c
+                        for c in raw_cols
+                        if RAW_COLUMN_META.get(c, {}).get("group") == "bench_unused"
+                    ]
+                    below_half_n = int(view[unused_benchmarks].notna().mean().lt(0.5).sum())
                     used_cols_n = 9
                     other_cols_n = max(len(raw_cols) - used_cols_n, 0)
                     used_pct0 = 100.0 * used_cols_n / max(len(raw_cols), 1)
@@ -1314,7 +1320,7 @@ def main() -> None:
                             ("전체 컬럼 수", f"{len(raw_cols)}개 (5개 역할)"),
                             ("규모 변수 (X)", f"4개 ({min_s:.0f}~{max_s:.0f}%)"),
                             ("MMLU / BBH 유효", f"{mmlu_pct0:.0f}% / {bbh_pct0:.0f}%"),
-                            ("미채택 벤치마크", "6개 (50% 미만)"),
+                            ("미채택 벤치마크", f"{len(unused_benchmarks)}개 중 {below_half_n}개가 50% 미만"),
                             ("다중회귀 교집합", f"MMLU {n_m_multi} · BBH {n_b_multi}"),
                         ],
                     )
@@ -1966,8 +1972,17 @@ def main() -> None:
                 if len(closed_sub) > 0
                 else "-"
             )
+            flop_line = reg_dir_flop.get("line") or {}
+            reset_p_txt = format_p(flop_line.get("reset_p"))
+            bp_p = flop_line.get("bp_p")
+            if bp_p is None or not math.isfinite(bp_p):
+                bp_summary = "검정 불가"
+            elif bp_p < 0.05:
+                bp_summary = f"이분산 근거 있음 ({format_p(bp_p)})"
+            else:
+                bp_summary = f"이분산 근거 부족 ({format_p(bp_p)})"
+
             if reg_dir_flop.get("ok"):
-                bp_p_txt = format_p(reg_dir_flop["line"].get("bp_p"))
                 hc3_z_txt = (
                     f"{reg_dir_flop['t_hc3']:.2f}"
                     if pd.notna(reg_dir_flop.get("t_hc3"))
@@ -1980,7 +1995,6 @@ def main() -> None:
                     f"(n={reg_dir_flop['n']}, HC3 z={hc3_z_txt}, {hc3_p_txt})"
                 )
             else:
-                bp_p_txt = "p = -"
                 flop_summary = f"Training compute (FLOP) → {bench_choice}: 현재 필터 표본 부족"
 
             if reg_multi_2.get("ok"):
@@ -2023,10 +2037,14 @@ def main() -> None:
                     "개별 계수가 불안정해지므로, 2변수 Model A와 단일 FLOP 모형을 분리해 해석합니다.",
                 ),
                 (
-                    "포화 · 이분산",
+                    "벤치마크 점수",
                     "#475569",
-                    f"벤치마크 점수가 0.25~1.00 구간에 갇혀 비선형 포화(RESET)와 등분산 경고(FLOP BP {bp_p_txt})가 "
-                    "나타나므로, LINE 진단과 HC3 강건 표준오차를 함께 확인합니다.",
+                    f"{bench_choice} 정답률의 범위는 0~1이며, {random_line:.2f}는 무작위 응답 기준선입니다.",
+                ),
+                (
+                    "FLOP 회귀 진단",
+                    "#475569",
+                    f"유의수준 5% 기준 · 선형성(RESET): {reset_p_txt} · 등분산(Breusch–Pagan): {bp_summary}.",
                 ),
             ]
             limit_html = "".join(
